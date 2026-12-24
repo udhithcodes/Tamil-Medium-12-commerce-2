@@ -43,7 +43,7 @@ class LearningRetryRequest(BaseModel):
 
 
 class ExamStartRequest(BaseModel):
-    exam_mode: Literal["100_q", "150_q", "full_syllabus", "chapter_wise", "custom"] = "100_q"
+    exam_mode: Literal["100_q", "all_mcq", "150_q", "full_syllabus", "chapter_wise", "custom"] = "100_q"
     chapter_ids: list[str] = Field(default_factory=list)
     question_count: int | None = Field(default=None, ge=1, le=500)
     include_descriptive: bool = False

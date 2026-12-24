@@ -82,7 +82,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     ));
 
   return (
-    <div className="min-h-screen flex bg-[#f3f5f9] overflow-x-hidden">
+    <div className="min-h-screen flex bg-[#f3f5f9] overflow-x-clip">
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
@@ -91,9 +91,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar (Fixed full viewport height so main content scrolls independently) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-68 max-w-[272px] bg-navy-900 text-white flex flex-col transition-transform duration-200 lg:translate-x-0 lg:static lg:shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-[264px] bg-navy-900 text-white flex flex-col transition-transform duration-200 lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -158,7 +158,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0 w-full">
+      <div className="flex-1 flex flex-col min-w-0 w-full lg:pl-[264px]">
         <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button

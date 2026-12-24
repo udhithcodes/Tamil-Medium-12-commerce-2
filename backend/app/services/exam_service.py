@@ -122,7 +122,7 @@ def start_real_exam(
         stmt = stmt.where(Question.chapter_id.in_(chapter_ids))
 
     pool = db.execute(stmt).all()
-    if include_descriptive:
+    if include_descriptive and exam_mode != "all_mcq":
         eligible = [q for q in pool if (q.question_type != "mcq") or bool(q.correct_answer)]
     else:
         eligible = [q for q in pool if q.question_type == "mcq" and bool(q.correct_answer)]
@@ -131,6 +131,10 @@ def start_real_exam(
         target_count = 100
         default_title = "100-Question Real Exam"
         default_duration_min = 90 if not include_descriptive else 150
+    elif exam_mode == "all_mcq":
+        target_count = len(eligible)
+        default_title = f"All 1-Mark MCQs Exam ({target_count} Questions)"
+        default_duration_min = 120
     elif exam_mode == "150_q":
         target_count = 150
         default_title = "150-Question Real Exam"

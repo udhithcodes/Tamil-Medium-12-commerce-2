@@ -13,7 +13,7 @@ export const LearningSetupPage: React.FC = () => {
   const [chapters, setChapters] = useState<ChapterSummary[]>([]);
   const [unfinished, setUnfinished] = useState<LearningSessionState[]>([]);
   const [selectedChapter, setSelectedChapter] = useState<string>(initialChapter);
-  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>(['mcq', 'very_short', 'short', 'long']);
+  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([]);
   const [mode, setMode] = useState<'standard' | 'incorrect_only'>('standard');
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
@@ -159,9 +159,16 @@ export const LearningSetupPage: React.FC = () => {
         {/* Question types */}
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <label className="text-sm font-bold text-navy-900">
-              2. Select Question Category
-            </label>
+            <div>
+              <label className="text-sm font-bold text-navy-900">
+                2. Select Question Category
+              </label>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {selectedTypes.length === 0
+                  ? 'Select one or more categories manually to start.'
+                  : `${selectedTypes.length} ${selectedTypes.length === 1 ? 'category' : 'categories'} selected`}
+              </p>
+            </div>
             <div className="flex flex-wrap gap-1.5">
               <button
                 onClick={() => applyQuickFilter('all')}

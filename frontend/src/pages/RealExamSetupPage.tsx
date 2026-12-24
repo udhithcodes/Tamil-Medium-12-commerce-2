@@ -8,7 +8,7 @@ export const RealExamSetupPage: React.FC = () => {
   const navigate = useNavigate();
   const [availability, setAvailability] = useState<ExamAvailability | null>(null);
   const [chapters, setChapters] = useState<ChapterSummary[]>([]);
-  const [examMode, setExamMode] = useState<'100_q' | '150_q' | 'full_syllabus' | 'chapter_wise'>('100_q');
+  const [examMode, setExamMode] = useState<'100_q' | 'all_mcq' | '150_q' | 'full_syllabus' | 'chapter_wise'>('100_q');
   const [includeDescriptive, setIncludeDescriptive] = useState(false);
   const [selectedChapters, setSelectedChapters] = useState<string[]>([]);
   const [durationMinutes, setDurationMinutes] = useState(90);
@@ -66,7 +66,7 @@ export const RealExamSetupPage: React.FC = () => {
       JSON.stringify({
         exam_mode: examMode,
         chapter_ids: examMode === 'chapter_wise' ? selectedChapters : [],
-        include_descriptive: includeDescriptive,
+        include_descriptive: examMode === 'all_mcq' ? false : includeDescriptive,
         duration_minutes: durationMinutes,
       })
     );
@@ -119,6 +119,12 @@ export const RealExamSetupPage: React.FC = () => {
           <div className="grid sm:grid-cols-2 gap-3">
             {[
               { id: '100_q', title: '100-Question Exam', sub: 'Balanced 100-question simulation', dur: 90 },
+              {
+                id: 'all_mcq',
+                title: `All 1-Mark MCQs (${availability.mcq_only_count} Questions)`,
+                sub: `All ${availability.mcq_only_count} verified 1-mark MCQs in random order`,
+                dur: 120,
+              },
               { id: '150_q', title: '150-Question Exam', sub: 'Mixed MCQ + Descriptive (150 questions)', dur: 150 },
               { id: 'full_syllabus', title: 'Full Syllabus Exam', sub: 'All eligible published questions', dur: 180 },
               { id: 'chapter_wise', title: 'Chapter-wise Exam', sub: 'Custom selection of chapters', dur: 45 },
@@ -126,9 +132,12 @@ export const RealExamSetupPage: React.FC = () => {
               <button
                 key={m.id}
                 onClick={() => {
-                  setExamMode(m.id as typeof examMode);
+                  const nextMode = m.id as typeof examMode;
+                  setExamMode(nextMode);
                   setDurationMinutes(m.dur);
-                  if (m.id === '150_q' && !availability.can_start_150_mcq) {
+                  if (nextMode === 'all_mcq') {
+                    setIncludeDescriptive(false);
+                  } else if (nextMode === '150_q' && !availability.can_start_150_mcq) {
                     setIncludeDescriptive(true);
                   }
                 }}
@@ -144,22 +153,28 @@ export const RealExamSetupPage: React.FC = () => {
         </div>
 
         {/* Include descriptive toggle */}
-        <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-3 sm:gap-4">
-          <div className="min-w-0">
-            <div className="font-semibold text-sm text-slate-900">
-              Include Descriptive Questions (Very Short / Short / Long)
+        {examMode !== 'all_mcq' ? (
+          <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-3 sm:gap-4">
+            <div className="min-w-0">
+              <div className="font-semibold text-sm text-slate-900">
+                Include Descriptive Questions (Very Short / Short / Long)
+              </div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Required for 150-question exams (the PDF has {availability.mcq_only_count} verified MCQs). Descriptive answers are never auto-marked wrong and go to manual review.
+              </p>
             </div>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Required for 150-question exams (the PDF has {availability.mcq_only_count} verified MCQs). Descriptive answers are never auto-marked wrong and go to manual review.
-            </p>
+            <input
+              type="checkbox"
+              checked={includeDescriptive}
+              onChange={(e) => setIncludeDescriptive(e.target.checked)}
+              className="w-5 h-5 mt-1 accent-navy-800 shrink-0"
+            />
           </div>
-          <input
-            type="checkbox"
-            checked={includeDescriptive}
-            onChange={(e) => setIncludeDescriptive(e.target.checked)}
-            className="w-5 h-5 mt-1 accent-navy-800 shrink-0"
-          />
-        </div>
+        ) : (
+          <div className="p-3.5 sm:p-4 rounded-xl bg-navy-50 border border-navy-200 text-xs text-navy-900">
+            <strong>All 1-Mark MCQs Mode:</strong> Includes all {availability.mcq_only_count} verified 1-mark MCQs from all 28 chapters in randomized order (100% auto-graded).
+          </div>
+        )}
 
         {/* Chapter picker for chapter-wise */}
         {examMode === 'chapter_wise' && (

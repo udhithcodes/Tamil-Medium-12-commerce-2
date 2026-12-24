@@ -212,6 +212,24 @@ def test_real_exam_availability_and_insufficient_error():
     })
     assert bad.status_code == 400
 
+    # Dedicated All 1-Mark MCQs mode selects all 140 verified MCQs in randomized order
+    e1 = client.post("/api/exams/start", headers=STUDENT_A, json={
+        "exam_mode": "all_mcq", "include_descriptive": True, "duration_minutes": 120,
+    })
+    assert e1.status_code == 200
+    ex1 = e1.json()
+    assert ex1["total_questions"] == 140
+    q_ids_1 = [q["question_id"] for q in ex1["questions"]]
+    assert len(set(q_ids_1)) == 140
+    assert all(q["question_type"] == "mcq" and "correct_answer" not in q for q in ex1["questions"])
+
+    e2 = client.post("/api/exams/start", headers=STUDENT_A, json={
+        "exam_mode": "all_mcq", "duration_minutes": 120,
+    }).json()
+    q_ids_2 = [q["question_id"] for q in e2["questions"]]
+    assert set(q_ids_1) == set(q_ids_2)
+    assert q_ids_1 != q_ids_2
+
 
 def test_real_exam_secrecy_autosave_resume_submit_and_idempotency():
     start = client.post("/api/exams/start", headers=STUDENT_A, json={
