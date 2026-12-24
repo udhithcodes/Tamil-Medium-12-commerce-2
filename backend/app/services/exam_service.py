@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.entities import Chapter, Exam, ExamQuestion, ExamResult, Question, utcnow
 from app.schemas.dto import ExamAutosaveItem
@@ -27,7 +27,7 @@ def compute_remaining_seconds(exam: Exam, now: datetime | None = None) -> int:
     return max(0, int((end - current).total_seconds()))
 
 
-def _balanced_sample(questions: list[Question], count: int) -> list[Question]:
+def _balanced_sample(questions: list[Any], count: int) -> list[Any]:
     """
     Selects `count` unique questions balanced evenly across chapters (round-robin
     after shuffling inside each chapter and shuffling chapter order).
@@ -35,7 +35,7 @@ def _balanced_sample(questions: list[Question], count: int) -> list[Question]:
     if len(questions) < count:
         raise ValueError("Not enough eligible questions")
 
-    by_chapter: dict[str, list[Question]] = defaultdict(list)
+    by_chapter: dict[str, list[Any]] = defaultdict(list)
     for q in questions:
         by_chapter[q.chapter_id].append(q)
 
@@ -44,7 +44,7 @@ def _balanced_sample(questions: list[Question], count: int) -> list[Question]:
     for ck in chapter_keys:
         random.shuffle(by_chapter[ck])
 
-    selected: list[Question] = []
+    selected: list[Any] = []
     idx = 0
     while len(selected) < count and chapter_keys:
         ck = chapter_keys[idx % len(chapter_keys)]
@@ -65,7 +65,7 @@ def _balanced_sample(questions: list[Question], count: int) -> list[Question]:
 
 def get_exam_availability(db: Session, chapter_ids: list[str] | None = None) -> dict[str, Any]:
     stmt = (
-        select(Question)
+        select(Question.id, Question.chapter_id, Question.question_type, Question.correct_answer)
         .join(Chapter, Chapter.id == Question.chapter_id)
         .where(
             Question.is_published.is_(True),
@@ -76,7 +76,7 @@ def get_exam_availability(db: Session, chapter_ids: list[str] | None = None) -> 
     if chapter_ids:
         stmt = stmt.where(Question.chapter_id.in_(chapter_ids))
 
-    questions = db.scalars(stmt).all()
+    questions = db.execute(stmt).all()
     mcq_ready = [q for q in questions if q.question_type == "mcq" and q.correct_answer]
     descriptive = [q for q in questions if q.question_type != "mcq"]
 
@@ -110,7 +110,7 @@ def start_real_exam(
     exam_title: str | None,
 ) -> dict[str, Any]:
     stmt = (
-        select(Question)
+        select(Question.id, Question.chapter_id, Question.question_type, Question.correct_answer)
         .join(Chapter, Chapter.id == Question.chapter_id)
         .where(
             Question.is_published.is_(True),
@@ -121,7 +121,7 @@ def start_real_exam(
     if chapter_ids:
         stmt = stmt.where(Question.chapter_id.in_(chapter_ids))
 
-    pool = db.scalars(stmt).all()
+    pool = db.execute(stmt).all()
     if include_descriptive:
         eligible = [q for q in pool if (q.question_type != "mcq") or bool(q.correct_answer)]
     else:
@@ -216,7 +216,10 @@ def _finalize_exam_submission(db: Session, exam: Exam, forced_status: str = "sub
         return existing
 
     eqs = db.scalars(
-        select(ExamQuestion).where(ExamQuestion.exam_id == exam.id).order_by(ExamQuestion.question_order)
+        select(ExamQuestion)
+        .options(joinedload(ExamQuestion.question))
+        .where(ExamQuestion.exam_id == exam.id)
+        .order_by(ExamQuestion.question_order)
     ).all()
 
     total_marks = 0.0
@@ -228,10 +231,13 @@ def _finalize_exam_submission(db: Session, exam: Exam, forced_status: str = "sub
     manual_review_count = 0
 
     ch_stats: dict[str, dict[str, Any]] = {}
-    chapters_map = {ch.id: ch for ch in db.scalars(select(Chapter)).all()}
+    chapters_map = {
+        row.id: row
+        for row in db.execute(select(Chapter.id, Chapter.chapter_number, Chapter.tamil_title)).all()
+    }
 
     for eq in eqs:
-        q = db.get(Question, eq.question_id)
+        q = eq.question
         if not q:
             continue
         ch = chapters_map.get(q.chapter_id)
@@ -320,8 +326,6 @@ def sync_exam_clock_and_expire_if_needed(db: Session, exam: Exam) -> int:
         exam.remaining_time = remaining
         if remaining <= 0:
             _finalize_exam_submission(db, exam, forced_status="expired")
-        else:
-            db.commit()
     return remaining
 
 
@@ -333,13 +337,19 @@ def serialize_exam_for_student(db: Session, exam: Exam) -> dict[str, Any]:
     remaining = sync_exam_clock_and_expire_if_needed(db, exam)
 
     eqs = db.scalars(
-        select(ExamQuestion).where(ExamQuestion.exam_id == exam.id).order_by(ExamQuestion.question_order)
+        select(ExamQuestion)
+        .options(joinedload(ExamQuestion.question))
+        .where(ExamQuestion.exam_id == exam.id)
+        .order_by(ExamQuestion.question_order)
     ).all()
-    chapters_map = {ch.id: ch for ch in db.scalars(select(Chapter)).all()}
+    chapters_map = {
+        row.id: row
+        for row in db.execute(select(Chapter.id, Chapter.chapter_number, Chapter.tamil_title)).all()
+    }
 
     items = []
     for eq in eqs:
-        q = db.get(Question, eq.question_id)
+        q = eq.question
         if not q:
             continue
         ch = chapters_map.get(q.chapter_id)
@@ -529,13 +539,19 @@ def get_exam_result_detail(db: Session, user_id: str, exam_id: str, is_admin: bo
         result = _finalize_exam_submission(db, exam, forced_status=exam.exam_status)
 
     eqs = db.scalars(
-        select(ExamQuestion).where(ExamQuestion.exam_id == exam.id).order_by(ExamQuestion.question_order)
+        select(ExamQuestion)
+        .options(joinedload(ExamQuestion.question))
+        .where(ExamQuestion.exam_id == exam.id)
+        .order_by(ExamQuestion.question_order)
     ).all()
-    chapters_map = {ch.id: ch for ch in db.scalars(select(Chapter)).all()}
+    chapters_map = {
+        row.id: row
+        for row in db.execute(select(Chapter.id, Chapter.chapter_number, Chapter.tamil_title)).all()
+    }
 
     review = []
     for eq in eqs:
-        q = db.get(Question, eq.question_id)
+        q = eq.question
         if not q:
             continue
         ch = chapters_map.get(q.chapter_id)

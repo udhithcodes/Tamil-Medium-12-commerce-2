@@ -20,28 +20,32 @@ def list_chapters(
     chapters = db.scalars(
         select(Chapter).where(Chapter.is_published.is_(True)).order_by(Chapter.display_order)
     ).all()
-    questions = db.scalars(
-        select(Question).where(Question.is_published.is_(True))
+    questions = db.execute(
+        select(Question.id, Question.chapter_id, Question.question_type).where(
+            Question.is_published.is_(True)
+        )
     ).all()
-    sessions = db.scalars(
-        select(LearningSession).where(LearningSession.user_id == user.id)
+    completed_lists = db.scalars(
+        select(LearningSession.completed_questions).where(LearningSession.user_id == user.id)
     ).all()
 
     completed_q_ids: set[str] = set()
-    for s in sessions:
-        completed_q_ids.update(s.completed_questions or [])
+    for comp in completed_lists:
+        completed_q_ids.update(comp or [])
 
-    q_by_ch: dict[str, list[Question]] = defaultdict(list)
-    for q in questions:
-        q_by_ch[q.chapter_id].append(q)
+    q_by_ch: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for q_id, ch_id, q_type in questions:
+        q_by_ch[ch_id].append((q_id, q_type))
 
     output = []
     for ch in chapters:
         ch_qs = q_by_ch[ch.id]
         by_type = defaultdict(int)
-        for q in ch_qs:
-            by_type[q.question_type] += 1
-        completed = sum(1 for q in ch_qs if q.id in completed_q_ids)
+        completed = 0
+        for q_id, q_type in ch_qs:
+            by_type[q_type] += 1
+            if q_id in completed_q_ids:
+                completed += 1
         total = len(ch_qs)
         output.append({
             "id": ch.id,

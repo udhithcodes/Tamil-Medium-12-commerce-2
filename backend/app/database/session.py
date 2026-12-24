@@ -4,7 +4,6 @@ import os
 from fastapi import HTTPException, status
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
-from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
@@ -29,14 +28,17 @@ if db_url.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
     engine_kwargs = {"connect_args": connect_args, "pool_pre_ping": True, "future": True}
 else:
-    # Disable server-side prepared statements so both Supabase Session Pooler (5432)
-    # and Transaction Pooler (6543) work cleanly across serverless invocations.
-    connect_args = {"prepare_threshold": None}
+    # Disable server-side prepared statements so Supabase Poolers work cleanly.
+    # Use a small connection pool (reused across warm Fluid Compute invocations)
+    # instead of NullPool to avoid repeating TCP+SSL handshakes on every request.
+    connect_args = {"prepare_threshold": None, "connect_timeout": 10}
     engine_kwargs = {
         "connect_args": connect_args,
         "pool_pre_ping": True,
+        "pool_recycle": 240,
+        "pool_size": 2 if is_vercel else 5,
+        "max_overflow": 3 if is_vercel else 10,
         "future": True,
-        **({"poolclass": NullPool} if is_vercel else {}),
     }
 
 engine = create_engine(db_url, **engine_kwargs)

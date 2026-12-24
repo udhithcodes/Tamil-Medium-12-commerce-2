@@ -4,6 +4,11 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.repl
 export const DEV_AUTH_ENABLED = import.meta.env.VITE_ALLOW_DEV_AUTH === 'true';
 
 const DEV_USER_STORAGE_KEY = 'commerce_dev_auth_user';
+let cachedAccessToken: string | null = null;
+
+export function setCachedAccessToken(token: string | null) {
+  cachedAccessToken = token;
+}
 
 export interface DevAuthUser {
   id: string;
@@ -31,14 +36,18 @@ export function setStoredDevUser(user: DevAuthUser | null) {
   }
 }
 
-async function getAuthHeaders(): Promise<Record<string, string>> {
+async function getAuthHeaders(forceRefreshToken = false): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
 
   if (supabase) {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
+    let token = forceRefreshToken ? null : cachedAccessToken;
+    if (!token) {
+      const { data } = await supabase.auth.getSession();
+      token = data.session?.access_token ?? null;
+      cachedAccessToken = token;
+    }
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
       return headers;
@@ -65,14 +74,22 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const headers = await getAuthHeaders();
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      ...headers,
-      ...(options.headers || {}),
-    },
-  });
+  const performFetch = async (forceRefreshToken: boolean) => {
+    const headers = await getAuthHeaders(forceRefreshToken);
+    return fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: {
+        ...headers,
+        ...(options.headers || {}),
+      },
+    });
+  };
+
+  let res = await performFetch(false);
+  if (res.status === 401 && supabase && cachedAccessToken) {
+    cachedAccessToken = null;
+    res = await performFetch(true);
+  }
 
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;

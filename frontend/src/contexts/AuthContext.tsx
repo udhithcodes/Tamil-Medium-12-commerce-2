@@ -1,13 +1,48 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
 import {
   apiRequest,
   DEV_AUTH_ENABLED,
   getStoredDevUser,
+  setCachedAccessToken,
   setStoredDevUser,
   type DevAuthUser,
 } from '../services/api';
 import type { UserProfile } from '../types';
+
+const PROFILE_CACHE_KEY = 'commerce_cached_profile_v1';
+
+interface CachedProfileEntry {
+  cacheKey: string;
+  profile: UserProfile;
+}
+
+function readCachedProfile(cacheKey: string): UserProfile | null {
+  try {
+    const raw = sessionStorage.getItem(PROFILE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedProfileEntry;
+    return parsed.cacheKey === cacheKey ? parsed.profile : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedProfile(cacheKey: string, profile: UserProfile) {
+  try {
+    sessionStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify({ cacheKey, profile }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearCachedProfile() {
+  try {
+    sessionStorage.removeItem(PROFILE_CACHE_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 interface AuthContextValue {
   user: UserProfile | null;
@@ -25,38 +60,79 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const inFlightProfileRef = useRef<Promise<void> | null>(null);
+  const lastSyncedTokenRef = useRef<string | null>(null);
 
-  const loadProfile = useCallback(async () => {
-    try {
-      const profile = await apiRequest<UserProfile>('/api/profile');
-      setUser(profile);
-      setError(null);
-    } catch {
-      setUser(null);
+  const loadProfile = useCallback(async (cacheKey?: string) => {
+    if (inFlightProfileRef.current) {
+      return inFlightProfileRef.current;
     }
+    const requestPromise = (async () => {
+      try {
+        const profile = await apiRequest<UserProfile>('/api/profile');
+        setUser(profile);
+        setError(null);
+        writeCachedProfile(cacheKey || profile.id, profile);
+      } catch {
+        clearCachedProfile();
+        setUser(null);
+      } finally {
+        inFlightProfileRef.current = null;
+      }
+    })();
+    inFlightProfileRef.current = requestPromise;
+    return requestPromise;
   }, []);
 
   useEffect(() => {
     let active = true;
+    let unsubscribe: (() => void) | undefined;
 
     async function init() {
       if (supabase) {
         const { data } = await supabase.auth.getSession();
-        if (data.session) {
-          await loadProfile();
+        if (!active) return;
+
+        const session = data.session;
+        setCachedAccessToken(session?.access_token ?? null);
+
+        if (session) {
+          const cached = readCachedProfile(session.user.id);
+          if (cached) {
+            setUser(cached);
+            setLoading(false);
+          }
+          lastSyncedTokenRef.current = session.access_token;
+          await loadProfile(session.user.id);
         } else if (DEV_AUTH_ENABLED && getStoredDevUser()) {
           await loadProfile();
         }
-        const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+
+        if (active) setLoading(false);
+
+        const { data: listener } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
           if (!active) return;
-          if (session) {
-            await loadProfile();
-          } else if (!getStoredDevUser()) {
-            setUser(null);
+          setCachedAccessToken(nextSession?.access_token ?? null);
+
+          if (nextSession) {
+            if (
+              event === 'INITIAL_SESSION' ||
+              nextSession.access_token === lastSyncedTokenRef.current
+            ) {
+              return;
+            }
+            lastSyncedTokenRef.current = nextSession.access_token;
+            await loadProfile(nextSession.user.id);
+          } else {
+            lastSyncedTokenRef.current = null;
+            clearCachedProfile();
+            if (!getStoredDevUser()) {
+              setUser(null);
+            }
           }
         });
-        if (active) setLoading(false);
-        return () => listener.subscription.unsubscribe();
+        unsubscribe = () => listener.subscription.unsubscribe();
+        return;
       }
 
       if (DEV_AUTH_ENABLED && getStoredDevUser()) {
@@ -68,6 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     init();
     return () => {
       active = false;
+      unsubscribe?.();
     };
   }, [loadProfile]);
 
@@ -105,6 +182,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (supabase) {
       await supabase.auth.signOut();
     }
+    setCachedAccessToken(null);
+    lastSyncedTokenRef.current = null;
+    clearCachedProfile();
     setStoredDevUser(null);
     setUser(null);
   }, []);
@@ -118,7 +198,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithGoogle,
         signInDev,
         signOut,
-        refreshProfile: loadProfile,
+        refreshProfile: () => loadProfile(),
       }}
     >
       {children}

@@ -149,31 +149,34 @@ def api_learning_progress(
     user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    chapters = db.scalars(
-        select(Chapter).where(Chapter.is_published.is_(True)).order_by(Chapter.display_order)
+    chapters = db.execute(
+        select(Chapter.id, Chapter.chapter_number, Chapter.tamil_title)
+        .where(Chapter.is_published.is_(True))
+        .order_by(Chapter.display_order)
     ).all()
-    questions = db.scalars(select(Question).where(Question.is_published.is_(True))).all()
-    sessions = db.scalars(
-        select(LearningSession)
+    questions = db.execute(
+        select(Question.id, Question.chapter_id).where(Question.is_published.is_(True))
+    ).all()
+    sessions = db.execute(
+        select(LearningSession.completed_questions, LearningSession.session_status)
         .where(LearningSession.user_id == user.id)
-        .order_by(LearningSession.updated_at.desc())
     ).all()
-    wrong_attempts = db.scalars(
-        select(LearningAttempt).where(
+    wrong_q_ids = db.scalars(
+        select(LearningAttempt.question_id).where(
             LearningAttempt.user_id == user.id,
             LearningAttempt.is_correct.is_(False),
         )
     ).all()
 
     completed_ids = {qid for s in sessions for qid in (s.completed_questions or [])}
-    wrong_ids = {a.question_id for a in wrong_attempts}
+    wrong_ids = set(wrong_q_ids)
     unresolved_wrong_ids = wrong_ids - completed_ids
 
     by_chapter = []
     for ch in chapters:
-        ch_qs = [q for q in questions if q.chapter_id == ch.id]
-        done = sum(1 for q in ch_qs if q.id in completed_ids)
-        total = len(ch_qs)
+        ch_q_ids = [q_id for q_id, ch_id in questions if ch_id == ch.id]
+        done = sum(1 for q_id in ch_q_ids if q_id in completed_ids)
+        total = len(ch_q_ids)
         by_chapter.append({
             "chapter_id": ch.id,
             "chapter_number": ch.chapter_number,

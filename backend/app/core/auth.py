@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import logging
+import threading
+import time
 from typing import Any
 
 import httpx
@@ -14,12 +17,60 @@ from app.models.entities import Profile
 
 logger = logging.getLogger(__name__)
 
+# Reuse persistent HTTP/TLS connections to Supabase Auth across requests
+_http_client = httpx.Client(timeout=8.0)
+
+# Short-lived in-memory cache of verified JWT payloads to avoid repeating
+# network calls to Supabase /auth/v1/user on every API request.
+_TOKEN_CACHE: dict[str, tuple[dict[str, Any], float]] = {}
+_CACHE_LOCK = threading.Lock()
+_CACHE_TTL_SECONDS = 120.0
+
+
+def _cache_key(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _get_cached_token(token: str) -> dict[str, Any] | None:
+    key = _cache_key(token)
+    now = time.time()
+    with _CACHE_LOCK:
+        entry = _TOKEN_CACHE.get(key)
+        if not entry:
+            return None
+        info, expires_at = entry
+        if now >= expires_at:
+            _TOKEN_CACHE.pop(key, None)
+            return None
+        return info
+
+
+def _set_cached_token(token: str, info: dict[str, Any]) -> None:
+    now = time.time()
+    exp_claim = None
+    try:
+        unverified = jwt.decode(token, options={"verify_signature": False})
+        exp_claim = unverified.get("exp")
+    except Exception:
+        exp_claim = None
+
+    ttl_until = now + _CACHE_TTL_SECONDS
+    expires_at = min(ttl_until, float(exp_claim)) if exp_claim else ttl_until
+    if expires_at <= now:
+        return
+
+    key = _cache_key(token)
+    with _CACHE_LOCK:
+        if len(_TOKEN_CACHE) > 512:
+            _TOKEN_CACHE.clear()
+        _TOKEN_CACHE[key] = (info, expires_at)
+
 
 def _verify_supabase_token(token: str) -> dict[str, Any]:
     """
     Verifies a Supabase Auth JWT.
     1. If SUPABASE_JWT_SECRET is configured, validates HS256 locally first.
-    2. Otherwise (or for RS256/ES256 tokens), calls Supabase /auth/v1/user endpoint.
+    2. Checks short-lived verified token cache before hitting Supabase /auth/v1/user.
     """
     settings = get_settings()
 
@@ -43,26 +94,30 @@ def _verify_supabase_token(token: str) -> dict[str, Any]:
                 detail="Session expired. Please sign in again.",
             ) from exc
         except jwt.InvalidTokenError:
-            # Fall through to Supabase Auth API verification if token uses asymmetric signing (ES256/RS256)
             pass
+
+    cached = _get_cached_token(token)
+    if cached is not None:
+        return cached
 
     if settings.supabase_url and settings.supabase_anon_key:
         try:
-            with httpx.Client(timeout=8.0) as client:
-                resp = client.get(
-                    f"{settings.supabase_url.rstrip('/')}/auth/v1/user",
-                    headers={
-                        "Authorization": f"Bearer {token}",
-                        "apikey": settings.supabase_anon_key,
-                    },
-                )
+            resp = _http_client.get(
+                f"{settings.supabase_url.rstrip('/')}/auth/v1/user",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "apikey": settings.supabase_anon_key,
+                },
+            )
             if resp.status_code == 200:
                 data = resp.json()
-                return {
+                info = {
                     "id": data["id"],
                     "email": data.get("email", ""),
                     "user_metadata": data.get("user_metadata") or {},
                 }
+                _set_cached_token(token, info)
+                return info
         except httpx.HTTPError as exc:
             logger.warning("Supabase auth API check failed: %s", exc)
 
@@ -130,7 +185,6 @@ def get_current_user(
         auth_info = _verify_supabase_token(token)
         return _upsert_profile(db, auth_info)
 
-    # Strictly gated dev/test auth headers (OFF by default in production)
     if settings.allow_dev_auth and x_dev_user_id:
         email = (x_dev_user_email or f"{x_dev_user_id}@local.test").lower()
         role = "admin" if (x_dev_user_role == "admin" or email in settings.admin_email_set) else "student"

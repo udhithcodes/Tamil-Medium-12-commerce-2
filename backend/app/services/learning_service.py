@@ -127,7 +127,13 @@ def start_learning_session(
                 sess.session_status = "abandoned"
 
     stmt = (
-        select(Question)
+        select(
+            Question.id,
+            Question.chapter_id,
+            Question.question_type,
+            Question.question_number,
+            Question.source_page,
+        )
         .join(Chapter, Chapter.id == Question.chapter_id)
         .where(
             Question.is_published.is_(True),
@@ -140,7 +146,7 @@ def start_learning_session(
     if question_types:
         stmt = stmt.where(Question.question_type.in_(question_types))
 
-    questions = db.scalars(stmt).all()
+    questions = list(db.execute(stmt).all())
 
     if mode == "incorrect_only":
         wrong_ids = set(
@@ -162,10 +168,11 @@ def start_learning_session(
     # Preserve canonical section order: mcq -> very_short -> short -> long -> other
     type_rank = {"mcq": 0, "very_short": 1, "short": 2, "long": 3, "other": 4}
     ch_order_map = {
-        ch.id: ch.display_order for ch in db.scalars(select(Chapter)).all()
+        row.id: row.display_order
+        for row in db.execute(select(Chapter.id, Chapter.display_order)).all()
     }
 
-    def sort_key(q: Question):
+    def sort_key(q: Any):
         try:
             qnum = int(str(q.question_number).strip())
         except ValueError:

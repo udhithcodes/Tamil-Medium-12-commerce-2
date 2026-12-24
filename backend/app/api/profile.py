@@ -58,49 +58,55 @@ def get_profile_progress(
     user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    chapters = db.scalars(
-        select(Chapter).where(Chapter.is_published.is_(True)).order_by(Chapter.display_order)
+    chapters = db.execute(
+        select(Chapter.id, Chapter.chapter_number, Chapter.tamil_title)
+        .where(Chapter.is_published.is_(True))
+        .order_by(Chapter.display_order)
     ).all()
-    published_questions = db.scalars(
-        select(Question).where(Question.is_published.is_(True))
+    published_questions = db.execute(
+        select(Question.id, Question.chapter_id).where(Question.is_published.is_(True))
     ).all()
 
     total_chapters = len(chapters)
     total_questions = len(published_questions)
 
-    sessions = db.scalars(
-        select(LearningSession)
+    sessions = db.execute(
+        select(
+            LearningSession.id,
+            LearningSession.completed_questions,
+            LearningSession.question_order,
+            LearningSession.session_status,
+            LearningSession.updated_at,
+        )
         .where(LearningSession.user_id == user.id)
         .order_by(LearningSession.updated_at.desc())
     ).all()
-    attempts = db.scalars(
-        select(LearningAttempt)
-        .where(LearningAttempt.user_id == user.id)
-        .order_by(LearningAttempt.attempted_at.desc())
+    attempt_flags = db.scalars(
+        select(LearningAttempt.is_correct).where(LearningAttempt.user_id == user.id)
     ).all()
 
     completed_q_ids: set[str] = set()
     for s in sessions:
         completed_q_ids.update(s.completed_questions or [])
 
-    correct_attempts = sum(1 for a in attempts if a.is_correct is True)
-    wrong_attempts = sum(1 for a in attempts if a.is_correct is False)
-    total_answered = len(attempts)
+    correct_attempts = sum(1 for ok in attempt_flags if ok is True)
+    wrong_attempts = sum(1 for ok in attempt_flags if ok is False)
+    total_answered = len(attempt_flags)
 
     overall_learning_pct = (
         round((len(completed_q_ids) / total_questions) * 100, 1) if total_questions else 0.0
     )
 
-    q_by_chapter: dict[str, list[Question]] = {ch.id: [] for ch in chapters}
-    for q in published_questions:
-        if q.chapter_id in q_by_chapter:
-            q_by_chapter[q.chapter_id].append(q)
+    q_by_chapter: dict[str, list[str]] = {ch.id: [] for ch in chapters}
+    for q_id, ch_id in published_questions:
+        if ch_id in q_by_chapter:
+            q_by_chapter[ch_id].append(q_id)
 
     chapter_progress = []
     for ch in chapters:
-        ch_qs = q_by_chapter[ch.id]
-        ch_total = len(ch_qs)
-        ch_done = sum(1 for q in ch_qs if q.id in completed_q_ids)
+        ch_q_ids = q_by_chapter[ch.id]
+        ch_total = len(ch_q_ids)
+        ch_done = sum(1 for qid in ch_q_ids if qid in completed_q_ids)
         pct = round((ch_done / ch_total) * 100, 1) if ch_total else 0.0
         chapter_progress.append({
             "chapter_id": ch.id,
@@ -112,11 +118,21 @@ def get_profile_progress(
             "progress_percent": pct,
         })
 
-    exams = db.scalars(
-        select(Exam).where(Exam.user_id == user.id).order_by(Exam.created_at.desc())
+    exams = db.execute(
+        select(Exam.id, Exam.exam_title, Exam.exam_status, Exam.updated_at)
+        .where(Exam.user_id == user.id)
+        .order_by(Exam.created_at.desc())
     ).all()
-    results = db.scalars(
-        select(ExamResult).where(ExamResult.user_id == user.id).order_by(ExamResult.submitted_at.desc())
+    results = db.execute(
+        select(
+            ExamResult.exam_id,
+            ExamResult.obtained_marks,
+            ExamResult.total_marks,
+            ExamResult.percentage,
+            ExamResult.submitted_at,
+        )
+        .where(ExamResult.user_id == user.id)
+        .order_by(ExamResult.submitted_at.desc())
     ).all()
     results_map = {r.exam_id: r for r in results}
 
