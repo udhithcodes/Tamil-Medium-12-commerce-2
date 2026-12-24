@@ -1,0 +1,280 @@
+export type QuestionType = 'mcq' | 'very_short' | 'short' | 'long' | 'other';
+
+export interface QuestionOption {
+  key: string;
+  text: string;
+}
+
+export interface UserProfile {
+  id: string;
+  full_name: string;
+  email: string;
+  avatar_url?: string | null;
+  role: 'student' | 'admin';
+  created_at?: string | null;
+}
+
+export interface ChapterSummary {
+  id: string;
+  chapter_number: number;
+  tamil_title: string;
+  source_pages?: string | null;
+  display_order: number;
+  total_questions: number;
+  completed_questions: number;
+  remaining_questions: number;
+  progress_percent: number;
+  breakdown: {
+    mcq: number;
+    very_short: number;
+    short: number;
+    long: number;
+    other: number;
+  };
+}
+
+export interface DashboardProgress {
+  total_chapters: number;
+  total_questions: number;
+  completed_unique_questions: number;
+  remaining_questions: number;
+  total_answered_attempts: number;
+  correct_answers: number;
+  wrong_answers: number;
+  overall_learning_percentage: number;
+  total_exams_taken: number;
+  average_exam_percentage: number;
+  has_active_exam: boolean;
+  active_exam_id: string | null;
+  active_exam_title: string | null;
+  has_active_learning: boolean;
+  active_learning_id: string | null;
+  chapter_progress: Array<{
+    chapter_id: string;
+    chapter_number: number;
+    tamil_title: string;
+    total_questions: number;
+    completed_questions: number;
+    remaining_questions: number;
+    progress_percent: number;
+  }>;
+  recent_activity: Array<{
+    type: 'learning' | 'exam';
+    id: string;
+    title: string;
+    status: string;
+    completed?: number;
+    total?: number;
+    score?: number | null;
+    total_marks?: number | null;
+    percentage?: number | null;
+    timestamp: string | null;
+  }>;
+}
+
+export interface LearningQuestion {
+  id: string;
+  chapter_id: string;
+  chapter_number: number | null;
+  chapter_title: string;
+  question_number: string;
+  question_type: QuestionType;
+  marks: number;
+  question_text: string;
+  options?: QuestionOption[] | null;
+  source_page?: number | null;
+  is_verified: boolean;
+  needs_review?: boolean;
+  review_note?: string | null;
+}
+
+export interface LearningSessionState {
+  id: string;
+  user_id: string;
+  chapter_id: string | null;
+  chapter_ids: string[];
+  chapter_title: string;
+  question_types: QuestionType[];
+  mode: 'standard' | 'incorrect_only';
+  session_status: 'in_progress' | 'completed' | 'abandoned';
+  total_questions: number;
+  total_batches: number;
+  batch_size: number;
+  current_batch: number;
+  batch_question_ids: string[];
+  batch_completed_ids: string[];
+  in_retry_phase: boolean;
+  retry_queue: string[];
+  completed_questions: string[];
+  completed_count: number;
+  first_attempt_correct_count: number;
+  required_retry_count: number;
+  total_attempts: number;
+  progress_percent: number;
+  current_question_id: string | null;
+  current_question: LearningQuestion | null;
+  version: number;
+  updated_at: string | null;
+}
+
+export interface LearningAnswerFeedback {
+  is_correct: boolean;
+  attempt_number: number;
+  correct_answer: string | null;
+  answer_text: string | null;
+  explanation: string | null;
+  added_to_retry_queue: boolean;
+  batch_completed: number | null;
+  batch_unlocked_next: boolean;
+  session_completed: boolean;
+  session: LearningSessionState;
+}
+
+export interface LearningResultSummary {
+  session_id: string;
+  session_status: string;
+  total_questions: number;
+  completed_questions: number;
+  first_attempt_correct: number;
+  questions_requiring_retries: number;
+  total_attempts: number;
+  accuracy_percentage: number;
+  completed_chapters: Array<{ id: string; chapter_number: number; tamil_title: string }>;
+  remaining_chapters: Array<{ id: string; chapter_number: number; tamil_title: string }>;
+  chapter_ids: string[];
+}
+
+export interface ExamAvailability {
+  mcq_only_count: number;
+  descriptive_count: number;
+  total_mixed_count: number;
+  by_type: Record<string, number>;
+  can_start_100_mcq: boolean;
+  can_start_150_mcq: boolean;
+  can_start_100_mixed: boolean;
+  can_start_150_mixed: boolean;
+}
+
+export interface ExamQuestionItem {
+  question_id: string;
+  question_order: number;
+  chapter_id: string;
+  chapter_number: number | null;
+  chapter_title: string;
+  question_number: string;
+  question_type: QuestionType;
+  marks: number;
+  question_text: string;
+  options?: QuestionOption[] | null;
+  selected_answer: string | null;
+  is_visited: boolean;
+  is_answered: boolean;
+  is_marked_for_review: boolean;
+}
+
+export interface ExamSessionState {
+  id: string;
+  user_id: string;
+  exam_title: string;
+  exam_mode: string;
+  include_descriptive: boolean;
+  total_questions: number;
+  current_question_index: number;
+  duration_seconds: number;
+  start_time: string;
+  end_time: string;
+  server_time: string;
+  remaining_time: number;
+  exam_status: 'in_progress' | 'submitted' | 'expired';
+  version: number;
+  questions: ExamQuestionItem[];
+}
+
+export interface ExamResultDetail {
+  exam_id: string;
+  exam_title: string;
+  exam_mode: string;
+  exam_status: string;
+  total_questions: number;
+  total_marks: number;
+  obtained_marks: number;
+  pending_manual_marks: number;
+  correct_count: number;
+  wrong_count: number;
+  unanswered_count: number;
+  manual_review_count: number;
+  percentage: number;
+  submitted_at: string;
+  chapter_breakdown: Array<{
+    chapter_id: string;
+    chapter_number: number;
+    tamil_title: string;
+    total_questions: number;
+    total_marks: number;
+    obtained_marks: number;
+    correct: number;
+    wrong: number;
+    unanswered: number;
+    manual_review: number;
+  }>;
+  questions_review: Array<{
+    question_id: string;
+    question_order: number;
+    chapter_number: number | null;
+    chapter_title: string;
+    question_number: string;
+    question_type: QuestionType;
+    marks: number;
+    question_text: string;
+    options?: QuestionOption[] | null;
+    selected_answer: string | null;
+    correct_answer: string | null;
+    answer_text: string | null;
+    explanation: string | null;
+    marks_awarded: number | null;
+    evaluation_status: string;
+    source_page?: number | null;
+  }>;
+}
+
+export interface ExamHistoryItem {
+  exam_id: string;
+  exam_title: string;
+  exam_mode: string;
+  exam_status: string;
+  total_questions: number;
+  duration_seconds: number;
+  remaining_time: number;
+  start_time: string;
+  submitted_at: string | null;
+  total_marks: number | null;
+  obtained_marks: number | null;
+  pending_manual_marks: number;
+  correct_count: number | null;
+  wrong_count: number | null;
+  unanswered_count: number | null;
+  manual_review_count: number;
+  percentage: number | null;
+}
+
+export interface AdminQuestion {
+  id: string;
+  chapter_id: string;
+  chapter_number: number | null;
+  chapter_title: string;
+  question_number: string;
+  question_type: QuestionType;
+  marks: number;
+  marks_basis: string;
+  question_text: string;
+  options?: QuestionOption[] | null;
+  correct_answer: string | null;
+  answer_text: string | null;
+  explanation: string | null;
+  source_page: number | null;
+  is_verified: boolean;
+  needs_review: boolean;
+  review_note: string | null;
+  is_published: boolean;
+  updated_at?: string | null;
+}

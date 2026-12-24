@@ -1,0 +1,407 @@
+{
+  "source_document": "12th Commerce New Study Materials TM 2026–2027 (Mr. P. Vaheeswaran)",
+  "total_pages": 73,
+  "cover_page": 1,
+  "content_pages_covered": "2-73",
+  "total_chapters": 28,
+  "total_questions": 403,
+  "verified_questions": 401,
+  "unverified_questions": 2,
+  "flagged_for_review": 11,
+  "breakdown_by_type": {
+    "mcq": 140,
+    "very_short": 111,
+    "short": 84,
+    "long": 68
+  },
+  "verified_mcqs_available_for_real_exam": 138,
+  "chapter_summaries": [
+    {
+      "chapter_number": 1,
+      "tamil_title": "மேலாண்மை தத்துவங்கள்",
+      "source_pages": "2-4",
+      "total": 15,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 4,
+      "long": 2
+    },
+    {
+      "chapter_number": 2,
+      "tamil_title": "மேலாண்மை செயல்பாடுகள்",
+      "source_pages": "5-6",
+      "total": 13,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 1
+    },
+    {
+      "chapter_number": 3,
+      "tamil_title": "குறியிலக்கு மேலாண்மை மற்றும் விதிவிலக்கு மேலாண்மை",
+      "source_pages": "7-8",
+      "total": 15,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 3
+    },
+    {
+      "chapter_number": 4,
+      "tamil_title": "நிதிச் சந்தை – ஓர் அறிமுகம்",
+      "source_pages": "9-10",
+      "total": 15,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 3
+    },
+    {
+      "chapter_number": 5,
+      "tamil_title": "மூலதனச் சந்தை",
+      "source_pages": "11-13",
+      "total": 15,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 3
+    },
+    {
+      "chapter_number": 6,
+      "tamil_title": "பணச் சந்தை",
+      "source_pages": "14-16",
+      "total": 16,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 4,
+      "long": 3
+    },
+    {
+      "chapter_number": 7,
+      "tamil_title": "பங்கு மாற்றகம்",
+      "source_pages": "17-19",
+      "total": 16,
+      "mcq": 5,
+      "very_short": 5,
+      "short": 3,
+      "long": 3
+    },
+    {
+      "chapter_number": 8,
+      "tamil_title": "இந்தியப் பத்திர மற்றும் மாற்றகங்களின் வாரியம்",
+      "source_pages": "20-21",
+      "total": 14,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 2
+    },
+    {
+      "chapter_number": 9,
+      "tamil_title": "மனித வள மேம்பாட்டின் அடிப்படைகள்",
+      "source_pages": "22-24",
+      "total": 15,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 3
+    },
+    {
+      "chapter_number": 10,
+      "tamil_title": "ஆள்சேர்ப்பு முறைகள்",
+      "source_pages": "25-27",
+      "total": 15,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 3
+    },
+    {
+      "chapter_number": 11,
+      "tamil_title": "பணியாளரை தேர்ந்தெடுத்தல்",
+      "source_pages": "28-30",
+      "total": 16,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 4,
+      "long": 3
+    },
+    {
+      "chapter_number": 12,
+      "tamil_title": "பணியாளர் பயிற்சி முறை",
+      "source_pages": "31-33",
+      "total": 16,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 4,
+      "long": 3
+    },
+    {
+      "chapter_number": 13,
+      "tamil_title": "சந்தை மற்றும் சந்தையிடுகையாளர்",
+      "source_pages": "34-36",
+      "total": 15,
+      "mcq": 5,
+      "very_short": 5,
+      "short": 3,
+      "long": 2
+    },
+    {
+      "chapter_number": 14,
+      "tamil_title": "சந்தையிடுகை மற்றும் சந்தையிடுகையின் கலவை",
+      "source_pages": "37-38",
+      "total": 13,
+      "mcq": 5,
+      "very_short": 3,
+      "short": 3,
+      "long": 2
+    },
+    {
+      "chapter_number": 15,
+      "tamil_title": "சந்தையிடுத்தல் நவீன போக்கு",
+      "source_pages": "39-40",
+      "total": 14,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 2
+    },
+    {
+      "chapter_number": 16,
+      "tamil_title": "நுகர்வோரியல்",
+      "source_pages": "41-43",
+      "total": 16,
+      "mcq": 5,
+      "very_short": 5,
+      "short": 3,
+      "long": 3
+    },
+    {
+      "chapter_number": 17,
+      "tamil_title": "நுகர்வோர் உரிமைகள், கடமைகள் மற்றும் பொறுப்புகள்",
+      "source_pages": "44-45",
+      "total": 12,
+      "mcq": 5,
+      "very_short": 3,
+      "short": 2,
+      "long": 2
+    },
+    {
+      "chapter_number": 18,
+      "tamil_title": "குறை தீர்ப்பு செயல்முறை",
+      "source_pages": "46-47",
+      "total": 14,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 2
+    },
+    {
+      "chapter_number": 19,
+      "tamil_title": "சுற்றுச் சூழல் காரணிகள்",
+      "source_pages": "48-50",
+      "total": 14,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 2
+    },
+    {
+      "chapter_number": 20,
+      "tamil_title": "தாராளமயமாக்கல், தனியார்மயமாக்கல், உலகமயமாக்கல்",
+      "source_pages": "51-52",
+      "total": 14,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 2
+    },
+    {
+      "chapter_number": 21,
+      "tamil_title": "சரக்கு விற்பனைச் சட்டம் 1930",
+      "source_pages": "53-54",
+      "total": 13,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 2,
+      "long": 2
+    },
+    {
+      "chapter_number": 22,
+      "tamil_title": "மாற்றுமுறை ஆவணச் சட்டம்",
+      "source_pages": "55-57",
+      "total": 14,
+      "mcq": 5,
+      "very_short": 3,
+      "short": 3,
+      "long": 3
+    },
+    {
+      "chapter_number": 23,
+      "tamil_title": "தொழில் முனைவுக்கான அடிப்படை கூறுகள்",
+      "source_pages": "58-60",
+      "total": 15,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 3
+    },
+    {
+      "chapter_number": 24,
+      "tamil_title": "தொழில் முனைவோர்களின் வகைகள்",
+      "source_pages": "61-63",
+      "total": 14,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 2
+    },
+    {
+      "chapter_number": 25,
+      "tamil_title": "தொழில் முனைவோருக்கான அரசின் திட்டங்கள்",
+      "source_pages": "64-66",
+      "total": 12,
+      "mcq": 5,
+      "very_short": 3,
+      "short": 2,
+      "long": 2
+    },
+    {
+      "chapter_number": 26,
+      "tamil_title": "நிறுமச் சட்டம்",
+      "source_pages": "67-68",
+      "total": 13,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 2,
+      "long": 2
+    },
+    {
+      "chapter_number": 27,
+      "tamil_title": "நிறும மேலாண்மை",
+      "source_pages": "69-70",
+      "total": 15,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 3
+    },
+    {
+      "chapter_number": 28,
+      "tamil_title": "நிறுமச் செயலர்",
+      "source_pages": "71-73",
+      "total": 14,
+      "mcq": 5,
+      "very_short": 4,
+      "short": 3,
+      "long": 2
+    }
+  ],
+  "flagged_questions": [
+    {
+      "chapter_number": 2,
+      "question_type": "mcq",
+      "question_number": "3",
+      "source_page": 5,
+      "question_text": "_______ ல் நிர்வாக செயல்பாடுகளும் உள்ளடங்கியுள்ளது",
+      "is_verified": false,
+      "review_note": "மூல PDF பக்கம் 5-இல் எந்த விடையும் தடித்த எழுத்தில் குறிக்கப்படவில்லை. நிர்வாகி சரிபார்க்க வேண்டும்."
+    },
+    {
+      "chapter_number": 2,
+      "question_type": "mcq",
+      "question_number": "5",
+      "source_page": 5,
+      "question_text": "_______ ன் உதவியுடன் இலக்குகள் அடைக்கப்படுகின்றன.",
+      "is_verified": false,
+      "review_note": "மூல PDF பக்கம் 5-இல் இந்த வினாவிற்கு தடித்த எழுத்தில் விடை தெளிவாகக் குறிக்கப்படவில்லை. நிர்வாகி சரிபார்க்க வேண்டும்."
+    },
+    {
+      "chapter_number": 7,
+      "question_type": "very_short",
+      "question_number": "2",
+      "source_page": 17,
+      "question_text": "இந்தியாவில் உள்ள ஏதேனும் 5 பங்குச்சந்தைகளை பற்றி எழுதுக?",
+      "is_verified": true,
+      "review_note": "வினாவில் 5 பங்குச்சந்தைகள் கேட்கப்பட்டுள்ளன; மூல PDF பக்கம் 17-இல் 4 மட்டுமே பட்டியலிடப்பட்டுள்ளன."
+    },
+    {
+      "chapter_number": 7,
+      "question_type": "long",
+      "question_number": "2",
+      "source_page": 19,
+      "question_text": "பங்குச் சந்தை தன்மைகளை விவரி?",
+      "is_verified": true,
+      "review_note": "மூல PDF பக்கம் 19-இல் 'மத்திய அரசின் அங்கீகாரம்' கீழ் 'பத்திரங்களுக்கான சந்தை' வரி நகலெடுக்கப்பட்டுள்ளது. நிர்வாகி சரிபார்க்க வேண்டும்."
+    },
+    {
+      "chapter_number": 8,
+      "question_type": "short",
+      "question_number": "3",
+      "source_page": 21,
+      "question_text": "செபி அமைப்பின் கட்டமைப்புகளை வரைக?",
+      "is_verified": true,
+      "review_note": "மூல PDF பக்கம் 21-இல் பட வடிவில் உள்ள வரைபடம் உரையாக மாற்றப்பட்டுள்ளது. நிர்வாகி சரிபார்க்கவும்."
+    },
+    {
+      "chapter_number": 11,
+      "question_type": "short",
+      "question_number": "3",
+      "source_page": 29,
+      "question_text": "தேர்வுச் சோதனையின் வகைகள் யாவை?",
+      "is_verified": true,
+      "review_note": "மூல PDF பக்கம் 29-இல் பட வடிவில் உள்ள வரைபடம் உரையாக மாற்றப்பட்டுள்ளது. நிர்வாகி சரிபார்க்கவும்."
+    },
+    {
+      "chapter_number": 15,
+      "question_type": "long",
+      "question_number": "1",
+      "source_page": 40,
+      "question_text": "பாரம்பரி சந்தையிடுகை எவ்வாறு மின்சந்தையிலிருந்து வேறுபடுகிறது – விளக்குக?",
+      "is_verified": true,
+      "review_note": "மூல PDF பக்கம் 40-இல் அட்டவணை நெடுவரிசைத் தலைப்புகள் மாற்றி அச்சிடப்பட்டிருக்கலாம். மூல உள்ளடக்கம் மாற்றப்படாமல் சேர்க்கப்பட்டுள்ளது; நிர்வாகி சரிபார்க்கவும்."
+    },
+    {
+      "chapter_number": 21,
+      "question_type": "short",
+      "question_number": "1",
+      "source_page": 53,
+      "question_text": "தற்போதைய/இருக்கின்ற சரக்கு என்றால் என்ன?",
+      "is_verified": true,
+      "review_note": "மூல PDF பக்கம் 53-இல் 'உறுதி செய்யப்பட்ட சரக்கு' இரண்டு முறை அச்சிடப்பட்டுள்ளது (மூல நூலில் 'உறுதி செய்யப்படாத சரக்கு' என இருக்க வேண்டும்). நிர்வாகி சரிபார்க்கவும்."
+    },
+    {
+      "chapter_number": 22,
+      "question_type": "short",
+      "question_number": "3",
+      "source_page": 56,
+      "question_text": "இரண்டு வகை கீறல்களை விவரி?",
+      "is_verified": true,
+      "review_note": "மூல PDF பக்கம் 56-இல் பட வடிவில் உள்ள கீறலிடல் மாதிரிகள் உரையாக மாற்றப்பட்டுள்ளன. நிர்வாகி சரிபார்க்கவும்."
+    },
+    {
+      "chapter_number": 22,
+      "question_type": "long",
+      "question_number": "1",
+      "source_page": 56,
+      "question_text": "காசோலை மற்றும் மாற்றுச்சீட்டினை வேறுபடுத்துக?",
+      "is_verified": true,
+      "review_note": "மூல PDF பக்கம் 56-இல் அட்டவணைத் தலைப்புகள் 'மாற்றுமுறை / உரிமை மாற்றம்' என அச்சிடப்பட்டுள்ளன (வினா: காசோலை vs மாற்றுச்சீட்டு). மூல உள்ளடக்கம் மாற்றாமல் சேர்க்கப்பட்டுள்ளது; நிர்வாகி சரிபார்க்கவும்."
+    },
+    {
+      "chapter_number": 26,
+      "question_type": "long",
+      "question_number": "2",
+      "source_page": 68,
+      "question_text": "கடன் பத்திரங்களின் வகைகள் யாவை?",
+      "is_verified": true,
+      "review_note": "மூல PDF பக்கம் 68-இல் 'பிணையம் தரப்பட்ட முன்னுரிமை பங்குகள்' என அச்சிடப்பட்டுள்ளது; உள்ளடக்கம் 'கடன் பத்திரம்' குறித்தது. நிர்வாகி சரிபார்க்கவும்."
+    }
+  ],
+  "notes": [
+    "All 73 pages were visually inspected directly from rendered page screenshots because PDF OCR text used legacy Bamini font encoding.",
+    "Original Tamil text, spelling quirks, and textbook phrasing are preserved faithfully without silent rewrites.",
+    "Questions with missing bold answer markers, diagram images, or textbook printing inconsistencies are flagged with needs_review=true for admin verification.",
+    "Marks are assigned using the verified Tamil Nadu State Board Class 12 Commerce exam pattern (MCQ: 1, குறு வினா: 2, சிறு வினா: 3, பெரு வினா: 5) and can be edited by an administrator."
+  ]
+}

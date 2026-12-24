@@ -1,0 +1,337 @@
+"""
+Comprehensive end-to-end automated verification suite covering:
+  - Seeded PDF completeness (all 28 chapters, 403 questions)
+  - 5-question retry queue & strict batch locking
+  - Learning session resume persistence
+  - Descriptive question reveal & self-assessment (no auto-fail)
+  - Real Exam balanced backend randomization & zero duplicates
+  - Real Exam insufficient-question error handling (150 MCQ vs 138 available)
+  - Real Exam strict answer-key hiding while in progress
+  - Real Exam immediate auto-save, offline batch autosave, and resume
+  - Server-side countdown expiry auto-grading
+  - Duplicate submission idempotency
+  - Cross-student isolation (student A cannot access student B data)
+  - Admin RBAC enforcement & verification publishing
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_DIR))
+
+TEST_DB = BACKEND_DIR / "test_suite.db"
+os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB.as_posix()}"
+os.environ["ALLOW_DEV_AUTH"] = "true"
+os.environ["ENVIRONMENT"] = "test"
+os.environ["RATE_LIMIT_PER_MINUTE"] = "2000"
+
+from app.core.config import get_settings  # noqa: E402
+from app.database.session import Base, SessionLocal, engine  # noqa: E402
+from app.database.seed import seed_database_if_empty  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models.entities import Exam, Question  # noqa: E402
+
+get_settings.cache_clear()
+
+STUDENT_A = {
+    "X-Dev-User-Id": "11111111-1111-1111-1111-111111111111",
+    "X-Dev-User-Email": "student_a@test.com",
+    "X-Dev-User-Name": "Student A",
+    "X-Dev-User-Role": "student",
+}
+STUDENT_B = {
+    "X-Dev-User-Id": "33333333-3333-3333-3333-333333333333",
+    "X-Dev-User-Email": "student_b@test.com",
+    "X-Dev-User-Name": "Student B",
+    "X-Dev-User-Role": "student",
+}
+ADMIN = {
+    "X-Dev-User-Id": "22222222-2222-2222-2222-222222222222",
+    "X-Dev-User-Email": "admin@test.com",
+    "X-Dev-User-Name": "Admin User",
+    "X-Dev-User-Role": "admin",
+}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def setup_db():
+    if TEST_DB.exists():
+        TEST_DB.unlink()
+    Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        seed_database_if_empty(db)
+    yield
+    engine.dispose()
+    if TEST_DB.exists():
+        TEST_DB.unlink()
+
+
+client = TestClient(app)
+
+
+def _wrong_option(correct: str) -> str:
+    return "ஆ" if correct != "ஆ" else "அ"
+
+
+def test_health_and_auth_required():
+    assert client.get("/api/health").status_code == 200
+    assert client.get("/api/chapters").status_code == 401
+
+
+def test_all_28_chapters_and_403_questions_seeded():
+    res = client.get("/api/chapters", headers=STUDENT_A)
+    assert res.status_code == 200
+    chapters = res.json()["chapters"]
+    assert len(chapters) == 28
+    total_q = sum(c["total_questions"] for c in chapters)
+    assert total_q == 403
+    # Tamil Unicode check
+    assert chapters[0]["tamil_title"] == "மேலாண்மை தத்துவங்கள்"
+    assert chapters[-1]["tamil_title"] == "நிறுமச் செயலர்"
+
+
+def test_five_question_retry_system_and_batch_locking():
+    ch1 = client.get("/api/chapters", headers=STUDENT_A).json()["chapters"][0]
+    start = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={
+            "chapter_id": ch1["id"],
+            "question_types": ["mcq", "very_short"],
+            "restart": True,
+        },
+    )
+    assert start.status_code == 200
+    sess = start.json()
+    assert sess["current_batch"] == 1
+    assert len(sess["batch_question_ids"]) == 5
+    q1, q2, q3, q4, q5 = sess["batch_question_ids"]
+
+    # Trying to jump to Batch 2 question directly must be rejected!
+    with SessionLocal() as db:
+        q_keys = {q.id: q.correct_answer for q in db.query(Question).all()}
+        q_batch2 = db.query(Question).filter(
+            Question.chapter_id == ch1["id"],
+            Question.question_type == "very_short",
+            Question.question_number == "1",
+        ).first()
+    bad_jump = client.post(
+        "/api/learning/answer",
+        headers=STUDENT_A,
+        json={"session_id": sess["id"], "question_id": q_batch2.id, "selected_answer": "test"},
+    )
+    assert bad_jump.status_code == 400
+
+    # Q1 Correct, Q2 Wrong, Q3 Correct, Q4 Wrong, Q5 Correct
+    r1 = client.post("/api/learning/answer", headers=STUDENT_A, json={
+        "session_id": sess["id"], "question_id": q1, "selected_answer": q_keys[q1],
+    }).json()
+    assert r1["is_correct"] is True
+
+    r2 = client.post("/api/learning/answer", headers=STUDENT_A, json={
+        "session_id": sess["id"], "question_id": q2, "selected_answer": _wrong_option(q_keys[q2]),
+    }).json()
+    assert r2["is_correct"] is False
+    assert r2["added_to_retry_queue"] is True
+
+    r3 = client.post("/api/learning/answer", headers=STUDENT_A, json={
+        "session_id": sess["id"], "question_id": q3, "selected_answer": q_keys[q3],
+    }).json()
+    assert r3["is_correct"] is True
+
+    r4 = client.post("/api/learning/answer", headers=STUDENT_A, json={
+        "session_id": sess["id"], "question_id": q4, "selected_answer": _wrong_option(q_keys[q4]),
+    }).json()
+    assert r4["is_correct"] is False
+
+    r5 = client.post("/api/learning/answer", headers=STUDENT_A, json={
+        "session_id": sess["id"], "question_id": q5, "selected_answer": q_keys[q5],
+    }).json()
+    # Batch 1 must NOT unlock Batch 2 because Q2 & Q4 failed!
+    assert r5["batch_unlocked_next"] is False
+    assert r5["session"]["current_batch"] == 1
+    assert r5["session"]["in_retry_phase"] is True
+    assert set(r5["session"]["retry_queue"]) == {q2, q4}
+
+    # Verify resume restores exact retry queue & next question (browser close simulation)
+    resumed = client.get(f"/api/learning/resume?session_id={sess['id']}", headers=STUDENT_A).json()
+    assert resumed["current_batch"] == 1
+    assert resumed["in_retry_phase"] is True
+    assert resumed["current_question_id"] == q2
+
+    # Retry Q2 Correct, Q4 Wrong again -> ONLY Q4 remains in retry queue!
+    rr2 = client.post("/api/learning/answer", headers=STUDENT_A, json={
+        "session_id": sess["id"], "question_id": q2, "selected_answer": q_keys[q2],
+    }).json()
+    assert rr2["is_correct"] is True
+    assert rr2["session"]["retry_queue"] == [q4]
+    assert rr2["session"]["current_batch"] == 1
+
+    rr4_fail = client.post("/api/learning/answer", headers=STUDENT_A, json={
+        "session_id": sess["id"], "question_id": q4, "selected_answer": _wrong_option(q_keys[q4]),
+    }).json()
+    assert rr4_fail["is_correct"] is False
+    assert rr4_fail["session"]["retry_queue"] == [q4]
+    assert rr4_fail["session"]["current_batch"] == 1
+
+    # Finally answer Q4 Correct -> Batch 1 COMPLETED & Batch 2 UNLOCKED!
+    rr4_pass = client.post("/api/learning/answer", headers=STUDENT_A, json={
+        "session_id": sess["id"], "question_id": q4, "selected_answer": q_keys[q4],
+    }).json()
+    assert rr4_pass["is_correct"] is True
+    assert rr4_pass["batch_completed"] == 1
+    assert rr4_pass["batch_unlocked_next"] is True
+    assert rr4_pass["session"]["current_batch"] == 2
+    assert rr4_pass["session"]["retry_queue"] == []
+    assert rr4_pass["session"]["first_attempt_correct_count"] == 3
+    assert rr4_pass["session"]["required_retry_count"] == 2
+
+    # Verify descriptive reveal works in Learning Mode
+    desc_q_id = rr4_pass["session"]["current_question_id"]
+    rev = client.get(f"/api/learning/reveal/{sess['id']}/{desc_q_id}", headers=STUDENT_A)
+    assert rev.status_code == 200
+    assert rev.json()["answer_text"]
+
+
+def test_real_exam_availability_and_insufficient_error():
+    av = client.get("/api/exams/availability", headers=STUDENT_A).json()
+    assert av["mcq_only_count"] == 138
+    assert av["total_mixed_count"] == 401
+    assert av["can_start_100_mcq"] is True
+    assert av["can_start_150_mcq"] is False
+    assert av["can_start_150_mixed"] is True
+
+    # Requesting 150 MCQ-only must fail with clear 400 instead of inventing fake questions
+    bad = client.post("/api/exams/start", headers=STUDENT_A, json={
+        "exam_mode": "150_q", "include_descriptive": False,
+    })
+    assert bad.status_code == 400
+
+
+def test_real_exam_secrecy_autosave_resume_submit_and_idempotency():
+    start = client.post("/api/exams/start", headers=STUDENT_A, json={
+        "exam_mode": "100_q", "include_descriptive": False, "duration_minutes": 60,
+    })
+    assert start.status_code == 200
+    exam = start.json()
+    assert exam["total_questions"] == 100
+
+    # Zero duplicate questions
+    q_ids = [q["question_id"] for q in exam["questions"]]
+    assert len(q_ids) == len(set(q_ids))
+
+    # Strict answer key hiding during active exam
+    for q in exam["questions"]:
+        assert "correct_answer" not in q
+        assert "answer_text" not in q
+        assert "explanation" not in q
+
+    # Cannot peek at results before submitting
+    early = client.get(f"/api/exams/{exam['id']}/result", headers=STUDENT_A)
+    assert early.status_code == 400
+
+    # Answer Q1 correctly and Q2 wrongly using DB key for verification
+    with SessionLocal() as db:
+        key0 = db.get(Question, q_ids[0]).correct_answer
+        key1 = db.get(Question, q_ids[1]).correct_answer
+
+    s0 = client.post(f"/api/exams/{exam['id']}/answer", headers=STUDENT_A, json={
+        "question_id": q_ids[0], "selected_answer": key0, "current_question_index": 1,
+    }).json()
+    assert s0["saved"] is True
+
+    s1 = client.post(f"/api/exams/{exam['id']}/autosave", headers=STUDENT_A, json={
+        "current_question_index": 2,
+        "items": [
+            {"question_id": q_ids[1], "selected_answer": _wrong_option(key1), "is_marked_for_review": True},
+        ],
+    }).json()
+    assert s1["saved"] is True
+
+    # Resume check
+    active = client.get("/api/exams/active", headers=STUDENT_A).json()
+    assert active["has_active_exam"] is True
+    assert active["active_exams"][0]["exam_id"] == exam["id"]
+
+    # Cross-student isolation: Student B CANNOT view/modify/submit Student A's exam!
+    assert client.get(f"/api/exams/{exam['id']}", headers=STUDENT_B).status_code == 404
+    assert client.post(f"/api/exams/{exam['id']}/submit", headers=STUDENT_B).status_code == 404
+
+    # Submit exam and verify exact scoring
+    result1 = client.post(f"/api/exams/{exam['id']}/submit", headers=STUDENT_A).json()
+    assert result1["correct_count"] == 1
+    assert result1["wrong_count"] == 1
+    assert result1["unanswered_count"] == 98
+    assert result1["obtained_marks"] == 1.0
+    assert result1["total_marks"] == 100.0
+
+    # Duplicate submission must be idempotent
+    result2 = client.post(f"/api/exams/{exam['id']}/submit", headers=STUDENT_A).json()
+    assert result2["obtained_marks"] == result1["obtained_marks"]
+    assert result2["submitted_at"] == result1["submitted_at"]
+
+
+def test_real_exam_server_side_expiry_and_mixed_descriptive():
+    exam = client.post("/api/exams/start", headers=STUDENT_A, json={
+        "exam_mode": "150_q", "include_descriptive": True, "duration_minutes": 10,
+    }).json()
+    assert exam["total_questions"] == 150
+
+    # Save a descriptive answer if present
+    desc_q = next(q for q in exam["questions"] if q["question_type"] != "mcq")
+    client.post(f"/api/exams/{exam['id']}/answer", headers=STUDENT_A, json={
+        "question_id": desc_q["question_id"],
+        "selected_answer": "மேலாண்மை என்பது மற்றவர்களின் முயற்சியுடன் நோக்கங்களை எய்தும் கலை.",
+    })
+
+    # Fast-forward server end_time to simulate browser closed past deadline
+    with SessionLocal() as db:
+        e = db.get(Exam, exam["id"])
+        e.end_time = datetime.now(timezone.utc) - timedelta(seconds=5)
+        db.commit()
+
+    # Fetching exam now auto-expires it
+    fetched = client.get(f"/api/exams/{exam['id']}", headers=STUDENT_A).json()
+    assert fetched["exam_status"] == "expired"
+    assert fetched["remaining_time"] == 0
+
+    # Descriptive answer must be manual_review, NOT auto-wrong!
+    res = client.get(f"/api/exams/{exam['id']}/result", headers=STUDENT_A).json()
+    assert res["manual_review_count"] == 1
+    assert res["pending_manual_marks"] == float(desc_q["marks"])
+
+
+def test_admin_rbac_and_verification_workflow():
+    # Student cannot access admin routes
+    assert client.get("/api/admin/overview", headers=STUDENT_A).status_code == 403
+    assert client.get("/api/admin/questions", headers=STUDENT_A).status_code == 403
+
+    # Admin can view extraction report & flagged items
+    rep = client.get("/api/admin/extraction-report", headers=ADMIN)
+    assert rep.status_code == 200
+    assert rep.json()["total_questions"] == 403
+
+    unverified = client.get("/api/admin/questions?is_verified=false", headers=ADMIN).json()
+    assert unverified["total"] == 2
+
+    # Admin verifies one unverified MCQ
+    target_q = unverified["questions"][0]
+    ver = client.post(
+        f"/api/admin/questions/{target_q['id']}/verify",
+        headers=ADMIN,
+        json={"is_verified": True, "needs_review": False, "correct_answer": "ஈ"},
+    )
+    assert ver.status_code == 200
+    assert ver.json()["is_verified"] is True
+
+    # Student sees newly verified count in availability
+    av = client.get("/api/exams/availability", headers=STUDENT_A).json()
+    assert av["mcq_only_count"] == 139

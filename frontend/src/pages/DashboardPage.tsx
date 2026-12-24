@@ -1,0 +1,339 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  ClipboardCheck,
+  GraduationCap,
+  Loader2,
+  Play,
+  TrendingUp,
+  XCircle,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { apiRequest } from '../services/api';
+import type { DashboardProgress } from '../types';
+import { formatDateTime } from '../utils/format';
+
+export const DashboardPage: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [data, setData] = useState<DashboardProgress | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [dismissedResume, setDismissedResume] = useState(false);
+
+  const load = async () => {
+    try {
+      setLoading(true);
+      const res = await apiRequest<DashboardProgress>('/api/profile/progress');
+      setData(res);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const handleSubmitActiveExam = async (examId: string) => {
+    if (!window.confirm('Are you sure you want to submit this examination now?')) return;
+    await apiRequest(`/api/exams/${examId}/submit`, { method: 'POST' });
+    navigate(`/exam/results/${examId}`);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20 text-navy-800 gap-3">
+        <Loader2 className="w-6 h-6 animate-spin" />
+        <span>Loading dashboard...</span>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="bg-red-50 border border-red-200 text-red-700 p-6 rounded-2xl">
+        {error || 'Unable to load dashboard data.'}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Unfinished Real Exam Resume Banner */}
+      {data.has_active_exam && data.active_exam_id && !dismissedResume && (
+        <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-bold text-amber-950">
+                Your previous examination is incomplete. Would you like to continue?
+              </h3>
+              <p className="text-sm text-amber-800 mt-0.5">
+                {data.active_exam_title} — The server-side exam timer is still running.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <Link
+              to={`/exam/take/${data.active_exam_id}`}
+              className="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold flex items-center gap-1.5"
+            >
+              <Play className="w-3.5 h-3.5" /> Continue Examination
+            </Link>
+            <button
+              onClick={() => handleSubmitActiveExam(data.active_exam_id!)}
+              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
+            >
+              Submit Examination
+            </button>
+            <button
+              onClick={() => setDismissedResume(true)}
+              className="px-3 py-2 rounded-xl bg-white border border-amber-300 text-amber-900 text-xs font-medium hover:bg-amber-100"
+            >
+              Exit to Dashboard
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Unfinished Learning Session Resume Banner */}
+      {data.has_active_learning && data.active_learning_id && (
+        <div className="bg-navy-50 border border-navy-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <GraduationCap className="w-5 h-5 text-navy-700 shrink-0" />
+            <div className="text-sm">
+              <span className="font-semibold text-navy-900">Unfinished Learning Session:</span>{' '}
+              <span className="text-navy-700">Continue from where you stopped.</span>
+            </div>
+          </div>
+          <Link
+            to={`/learning/session/${data.active_learning_id}`}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold"
+          >
+            Continue <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
+
+      {/* Welcome Hero */}
+      <div className="bg-navy-900 text-white rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="space-y-2">
+          <p className="text-navy-200 text-xs font-medium tracking-wide">
+            Tamil Nadu Class 12 Commerce – Tamil Medium (2026–2027)
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold">
+            Welcome, {user?.full_name || 'Student'}!
+          </h1>
+          <p className="text-navy-200 text-sm max-w-xl">
+            Practice all {data.total_questions} official PDF questions across {data.total_chapters} chapters using the 5-question retry system, or take realistic timed examinations.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3 shrink-0">
+          <Link
+            to={data.active_learning_id ? `/learning/session/${data.active_learning_id}` : '/learning/setup'}
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-navy-900 font-semibold text-sm hover:bg-navy-50 transition-colors"
+          >
+            <GraduationCap className="w-4 h-4" />
+            {data.active_learning_id ? 'Continue Learning' : 'Start Learning Exam'}
+          </Link>
+          <Link
+            to="/exam/setup"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm transition-colors"
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            Start Real Exam
+          </Link>
+        </div>
+      </div>
+
+      {/* Stat Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Total Chapters"
+          sub="From PDF Study Material"
+          value={data.total_chapters}
+          icon={<BookOpen className="w-5 h-5 text-navy-700" />}
+          accent="bg-navy-50"
+        />
+        <StatCard
+          label="Available Questions"
+          sub="Published Question Bank"
+          value={data.total_questions}
+          icon={<GraduationCap className="w-5 h-5 text-sky-700" />}
+          accent="bg-sky-50"
+        />
+        <StatCard
+          label="Overall Learning"
+          sub="Completion Percentage"
+          value={`${data.overall_learning_percentage}%`}
+          icon={<TrendingUp className="w-5 h-5 text-emerald-700" />}
+          accent="bg-emerald-50"
+        />
+        <StatCard
+          label="Real Exams Taken"
+          sub={`Avg Score: ${data.average_exam_percentage}%`}
+          value={data.total_exams_taken}
+          icon={<ClipboardCheck className="w-5 h-5 text-amber-700" />}
+          accent="bg-amber-50"
+        />
+      </div>
+
+      {/* Attempt Accuracy Strip */}
+      <div className="grid sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4">
+          <div className="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700 font-bold tabular-nums">
+            {data.total_answered_attempts}
+          </div>
+          <div>
+            <div className="text-sm font-semibold text-slate-900">Questions Answered</div>
+            <div className="text-xs text-slate-500">Total attempts recorded</div>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-emerald-200 p-5 flex items-center gap-4">
+          <CheckCircle2 className="w-9 h-9 text-emerald-600 shrink-0" />
+          <div>
+            <div className="text-xl font-bold text-emerald-700 tabular-nums">{data.correct_answers}</div>
+            <div className="text-xs text-slate-600">Correct Answers</div>
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-red-200 p-5 flex items-center gap-4">
+          <XCircle className="w-9 h-9 text-red-600 shrink-0" />
+          <div>
+            <div className="text-xl font-bold text-red-700 tabular-nums">{data.wrong_answers}</div>
+            <div className="text-xs text-slate-600">Wrong Answers</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Chapter-wise progress */}
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-lg font-bold text-navy-900">Chapter-wise Progress</h2>
+              <p className="text-xs text-slate-500">Click any chapter to begin or resume practice</p>
+            </div>
+            <Link to="/chapters" className="text-xs font-semibold text-navy-700 hover:underline">
+              View All →
+            </Link>
+          </div>
+          <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+            {data.chapter_progress.map((ch) => (
+              <Link
+                key={ch.chapter_id}
+                to={`/learning/setup?chapter=${ch.chapter_id}`}
+                className="block p-3.5 rounded-xl border border-slate-100 hover:border-navy-200 hover:bg-navy-50/40 transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-sm font-medium text-slate-900">
+                    Chapter {ch.chapter_number} – {ch.tamil_title}
+                  </span>
+                  <span className="text-xs font-bold text-navy-800 tabular-nums shrink-0">
+                    {ch.progress_percent}%
+                  </span>
+                </div>
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      ch.progress_percent >= 100 ? 'bg-emerald-500' : 'bg-navy-600'
+                    }`}
+                    style={{ width: `${Math.min(100, ch.progress_percent)}%` }}
+                  />
+                </div>
+                <div className="text-[11px] text-slate-500 mt-1">
+                  {ch.completed_questions} / {ch.total_questions} questions completed
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        {/* Recent Activity */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-lg font-bold text-navy-900">Recent Activity</h2>
+              <p className="text-xs text-slate-500">Latest learning & exam records</p>
+            </div>
+            <Link to="/history" className="text-xs font-semibold text-navy-700 hover:underline">
+              History →
+            </Link>
+          </div>
+          {data.recent_activity.length === 0 ? (
+            <div className="text-center py-10 text-slate-500 text-sm">
+              No activity yet. Start a Learning Exam or Real Exam!
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {data.recent_activity.map((act) => (
+                <Link
+                  key={`${act.type}-${act.id}`}
+                  to={
+                    act.type === 'learning'
+                      ? act.status === 'completed'
+                        ? `/learning/results/${act.id}`
+                        : `/learning/session/${act.id}`
+                      : act.status === 'in_progress'
+                        ? `/exam/take/${act.id}`
+                        : `/exam/results/${act.id}`
+                  }
+                  className="block p-3.5 rounded-xl bg-slate-50 hover:bg-navy-50 transition-colors border border-slate-100"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-navy-800">
+                      {act.type === 'learning' ? 'Learning Exam' : 'Real Exam'}
+                    </span>
+                    <span
+                      className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                        act.status === 'completed' || act.status === 'submitted'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {act.status === 'in_progress' ? 'In Progress' : 'Completed'}
+                    </span>
+                  </div>
+                  <div className="text-sm font-medium text-slate-800 mt-1 truncate">{act.title}</div>
+                  <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
+                    <span>
+                      {act.type === 'learning'
+                        ? `${act.completed}/${act.total} completed`
+                        : act.percentage !== null && act.percentage !== undefined
+                          ? `Score: ${act.score ?? 0}/${act.total_marks ?? 0} (${act.percentage}%)`
+                          : 'Resume'}
+                    </span>
+                    <span>{formatDateTime(act.timestamp)}</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const StatCard: React.FC<{
+  label: string;
+  sub: string;
+  value: string | number;
+  icon: React.ReactNode;
+  accent: string;
+}> = ({ label, sub, value, icon, accent }) => (
+  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+    <div className="flex items-center justify-between mb-3">
+      <div className={`w-10 h-10 rounded-xl ${accent} flex items-center justify-center`}>{icon}</div>
+    </div>
+    <div className="text-2xl font-bold text-navy-900 tabular-nums">{value}</div>
+    <div className="text-sm font-medium text-slate-800 mt-0.5">{label}</div>
+    <div className="text-[11px] text-slate-500">{sub}</div>
+  </div>
+);

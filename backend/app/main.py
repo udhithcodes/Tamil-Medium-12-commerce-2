@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api import admin, chapters, exams, learning, profile
+from app.core.config import get_settings
+from app.core.rate_limit import SimpleRateLimitMiddleware
+from app.database.seed import seed_database_if_empty
+from app.database.session import Base, SessionLocal, engine
+from app.models import entities  # noqa: F401  (register metadata)
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    # Create tables automatically for SQLite local dev/testing.
+    # For Supabase PostgreSQL, run supabase/migrations/001_initial_schema.sql first;
+    # create_all is a safe no-op for tables that already exist.
+    if not settings.is_postgres:
+        Base.metadata.create_all(bind=engine)
+        with SessionLocal() as db:
+            seed_database_if_empty(db)
+    logger.info("Started %s (env=%s)", settings.app_name, settings.environment)
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title=settings.app_name,
+        version="1.0.0",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.add_middleware(SimpleRateLimitMiddleware, max_requests_per_minute=settings.rate_limit_per_minute)
+
+    app.include_router(profile.router)
+    app.include_router(chapters.router)
+    app.include_router(learning.router)
+    app.include_router(exams.router)
+    app.include_router(admin.router)
+
+    @app.get("/")
+    def root():
+        return {"service": settings.app_name, "status": "ok", "docs": "/docs"}
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "healthy", "environment": settings.environment}
+
+    return app
+
+
+app = create_app()

@@ -1,0 +1,171 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.auth import get_current_user
+from app.database.session import get_db
+from app.models.entities import (
+    Chapter,
+    Exam,
+    ExamResult,
+    LearningAttempt,
+    LearningSession,
+    Profile,
+    Question,
+)
+from app.schemas.dto import ProfileSyncRequest
+
+router = APIRouter(prefix="/api/profile", tags=["profile"])
+
+
+@router.get("")
+def get_profile(user: Profile = Depends(get_current_user)):
+    return {
+        "id": user.id,
+        "full_name": user.full_name,
+        "email": user.email,
+        "avatar_url": user.avatar_url,
+        "role": user.role,
+        "created_at": user.created_at.isoformat() if user.created_at else None,
+    }
+
+
+@router.post("/sync")
+def sync_profile(
+    body: ProfileSyncRequest,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if body.full_name is not None and body.full_name.strip():
+        user.full_name = body.full_name.strip()
+    if body.avatar_url is not None:
+        user.avatar_url = body.avatar_url
+    db.commit()
+    db.refresh(user)
+    return {
+        "id": user.id,
+        "full_name": user.full_name,
+        "email": user.email,
+        "avatar_url": user.avatar_url,
+        "role": user.role,
+    }
+
+
+@router.get("/progress")
+def get_profile_progress(
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    chapters = db.scalars(
+        select(Chapter).where(Chapter.is_published.is_(True)).order_by(Chapter.display_order)
+    ).all()
+    published_questions = db.scalars(
+        select(Question).where(Question.is_published.is_(True))
+    ).all()
+
+    total_chapters = len(chapters)
+    total_questions = len(published_questions)
+
+    sessions = db.scalars(
+        select(LearningSession)
+        .where(LearningSession.user_id == user.id)
+        .order_by(LearningSession.updated_at.desc())
+    ).all()
+    attempts = db.scalars(
+        select(LearningAttempt)
+        .where(LearningAttempt.user_id == user.id)
+        .order_by(LearningAttempt.attempted_at.desc())
+    ).all()
+
+    completed_q_ids: set[str] = set()
+    for s in sessions:
+        completed_q_ids.update(s.completed_questions or [])
+
+    correct_attempts = sum(1 for a in attempts if a.is_correct is True)
+    wrong_attempts = sum(1 for a in attempts if a.is_correct is False)
+    total_answered = len(attempts)
+
+    overall_learning_pct = (
+        round((len(completed_q_ids) / total_questions) * 100, 1) if total_questions else 0.0
+    )
+
+    q_by_chapter: dict[str, list[Question]] = {ch.id: [] for ch in chapters}
+    for q in published_questions:
+        if q.chapter_id in q_by_chapter:
+            q_by_chapter[q.chapter_id].append(q)
+
+    chapter_progress = []
+    for ch in chapters:
+        ch_qs = q_by_chapter[ch.id]
+        ch_total = len(ch_qs)
+        ch_done = sum(1 for q in ch_qs if q.id in completed_q_ids)
+        pct = round((ch_done / ch_total) * 100, 1) if ch_total else 0.0
+        chapter_progress.append({
+            "chapter_id": ch.id,
+            "chapter_number": ch.chapter_number,
+            "tamil_title": ch.tamil_title,
+            "total_questions": ch_total,
+            "completed_questions": ch_done,
+            "remaining_questions": max(0, ch_total - ch_done),
+            "progress_percent": pct,
+        })
+
+    exams = db.scalars(
+        select(Exam).where(Exam.user_id == user.id).order_by(Exam.created_at.desc())
+    ).all()
+    results = db.scalars(
+        select(ExamResult).where(ExamResult.user_id == user.id).order_by(ExamResult.submitted_at.desc())
+    ).all()
+    results_map = {r.exam_id: r for r in results}
+
+    recent_activity = []
+    for s in sessions[:3]:
+        recent_activity.append({
+            "type": "learning",
+            "id": s.id,
+            "title": "Learning Practice Session",
+            "status": s.session_status,
+            "completed": len(s.completed_questions or []),
+            "total": len(s.question_order or []),
+            "timestamp": s.updated_at.isoformat() if s.updated_at else None,
+        })
+    for e in exams[:3]:
+        r = results_map.get(e.id)
+        recent_activity.append({
+            "type": "exam",
+            "id": e.id,
+            "title": e.exam_title,
+            "status": e.exam_status,
+            "score": r.obtained_marks if r else None,
+            "total_marks": r.total_marks if r else None,
+            "percentage": r.percentage if r else None,
+            "timestamp": (r.submitted_at if r else e.updated_at).isoformat(),
+        })
+    recent_activity.sort(key=lambda x: x["timestamp"] or "", reverse=True)
+
+    active_exam = next((e for e in exams if e.exam_status == "in_progress"), None)
+    active_learning = next((s for s in sessions if s.session_status == "in_progress"), None)
+
+    return {
+        "total_chapters": total_chapters,
+        "total_questions": total_questions,
+        "completed_unique_questions": len(completed_q_ids),
+        "remaining_questions": max(0, total_questions - len(completed_q_ids)),
+        "total_answered_attempts": total_answered,
+        "correct_answers": correct_attempts,
+        "wrong_answers": wrong_attempts,
+        "overall_learning_percentage": overall_learning_pct,
+        "total_exams_taken": len(results),
+        "average_exam_percentage": (
+            round(sum(r.percentage for r in results) / len(results), 1) if results else 0.0
+        ),
+        "has_active_exam": active_exam is not None,
+        "active_exam_id": active_exam.id if active_exam else None,
+        "active_exam_title": active_exam.exam_title if active_exam else None,
+        "has_active_learning": active_learning is not None,
+        "active_learning_id": active_learning.id if active_learning else None,
+        "chapter_progress": chapter_progress,
+        "recent_activity": recent_activity[:6],
+    }
