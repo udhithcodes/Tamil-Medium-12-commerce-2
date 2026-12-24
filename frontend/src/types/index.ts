@@ -82,6 +82,7 @@ export interface LearningQuestion {
   marks: number;
   question_text: string;
   options?: QuestionOption[] | null;
+  answer_points?: string[] | null;
   source_page?: number | null;
   is_verified: boolean;
   needs_review?: boolean;
@@ -117,6 +118,42 @@ export interface LearningSessionState {
   updated_at: string | null;
 }
 
+export interface LearningPointCheckItem {
+  point_index: number;
+  point_text: string;
+  status: 'yes' | 'no';
+}
+
+export interface LearningBatchSummaryItem {
+  question_id: string;
+  order_in_batch: number;
+  question_number: string;
+  question_type: QuestionType;
+  marks: number;
+  question_text: string;
+  is_correct: boolean;
+  attempt_number: number;
+  is_point_check: boolean;
+  yes_count: number;
+  no_count: number;
+  total_points: number;
+  points: LearningPointCheckItem[] | null;
+}
+
+export interface LearningBatchSummary {
+  batch_number: number;
+  total_questions: number;
+  correct_questions_count: number;
+  incorrect_questions_count: number;
+  total_yes_points: number;
+  total_no_points: number;
+  has_retry_questions: boolean;
+  retry_count: number;
+  batch_unlocked_next: boolean;
+  session_completed: boolean;
+  items: LearningBatchSummaryItem[];
+}
+
 export interface LearningAnswerFeedback {
   is_correct: boolean;
   attempt_number: number;
@@ -127,6 +164,7 @@ export interface LearningAnswerFeedback {
   batch_completed: number | null;
   batch_unlocked_next: boolean;
   session_completed: boolean;
+  batch_summary?: LearningBatchSummary | null;
   session: LearningSessionState;
 }
 

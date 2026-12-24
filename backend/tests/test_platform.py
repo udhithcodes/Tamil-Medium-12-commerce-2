@@ -380,3 +380,89 @@ def test_overlapping_version_answers_and_final_submit_items_are_never_dropped():
     assert res["unanswered_count"] == 0
     assert res["obtained_marks"] == 100.0
     assert res["percentage"] == 100.0
+
+
+def test_two_and_three_mark_point_checklist_and_batch_summary():
+    # Start a Learning Exam with ONLY 2-mark (very_short) and 3-mark (short) questions
+    start = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={
+            "question_types": ["very_short", "short"],
+            "restart": True,
+        },
+    )
+    assert start.status_code == 200
+    sess = start.json()
+    assert len(sess["batch_question_ids"]) == 5
+
+    # Ensure answer_points are present cleanly for 2M & 3M questions (3 to 4 points for normal-sized answers)
+    curr = sess["current_question"]
+    assert curr["question_type"] in ("very_short", "short")
+    assert 3 <= len(curr["answer_points"]) <= 4
+
+    # Check all 5 questions: Q1, Q3, Q5 all 'yes'; Q2 and Q4 get at least one 'no'
+    last_res = None
+    for idx in range(5):
+        q = (last_res["session"] if last_res else sess)["current_question"]
+        pts = q["answer_points"]
+        checks = [
+            {
+                "point_index": i,
+                "point_text": pt,
+                "status": "no" if (idx in (1, 3) and i == 0) else "yes",
+            }
+            for i, pt in enumerate(pts)
+        ]
+        r = client.post(
+            "/api/learning/answer",
+            headers=STUDENT_A,
+            json={
+                "session_id": sess["id"],
+                "question_id": q["id"],
+                "selected_answer": "",
+                "point_checks": checks,
+            },
+        )
+        assert r.status_code == 200
+        last_res = r.json()
+
+    # Reveal Source Answer endpoint must still work for 2M/3M questions
+    rev = client.get(f"/api/learning/reveal/{sess['id']}/{curr['id']}", headers=STUDENT_A)
+    assert rev.status_code == 200
+    assert rev.json()["answer_text"]
+
+    # After 5th question, batch_summary reports exact counts: 3 Yes questions, 2 No questions
+    summary = last_res["batch_summary"]
+    assert summary is not None
+    assert summary["batch_number"] == 1
+    assert summary["total_questions"] == 5
+    assert summary["correct_questions_count"] == 3
+    assert summary["incorrect_questions_count"] == 2
+    assert summary["has_retry_questions"] is True
+    assert summary["retry_count"] == 2
+    assert summary["total_no_points"] == 2
+    assert summary["total_yes_points"] >= 5
+
+    # Re-test both missed questions cleanly with all 'yes' -> Batch 1 unlocks Batch 2!
+    for _ in range(2):
+        q = last_res["session"]["current_question"]
+        pts = q["answer_points"]
+        checks = [{"point_index": i, "point_text": pt, "status": "yes"} for i, pt in enumerate(pts)]
+        last_res = client.post(
+            "/api/learning/answer",
+            headers=STUDENT_A,
+            json={
+                "session_id": sess["id"],
+                "question_id": q["id"],
+                "selected_answer": "",
+                "point_checks": checks,
+            },
+        ).json()
+
+    final_summary = last_res["batch_summary"]
+    assert final_summary["correct_questions_count"] == 5
+    assert final_summary["incorrect_questions_count"] == 0
+    assert final_summary["has_retry_questions"] is False
+    assert last_res["batch_unlocked_next"] is True
+    assert last_res["session"]["current_batch"] == 2

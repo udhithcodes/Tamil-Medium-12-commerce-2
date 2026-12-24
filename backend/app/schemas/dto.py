@@ -22,11 +22,18 @@ class LearningStartRequest(BaseModel):
     restart: bool = False
 
 
+class LearningPointCheck(BaseModel):
+    point_index: int = Field(..., ge=0)
+    point_text: str
+    status: Literal["yes", "no"]
+
+
 class LearningAnswerRequest(BaseModel):
     session_id: str
     question_id: str
-    selected_answer: str
+    selected_answer: str = ""
     self_assessed_correct: bool | None = None
+    point_checks: list[LearningPointCheck] | None = None
     expected_version: int | None = None
 
 

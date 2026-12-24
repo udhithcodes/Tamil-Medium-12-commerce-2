@@ -107,6 +107,7 @@ def api_submit_learning_answer(
         question_id=body.question_id,
         selected_answer=body.selected_answer,
         self_assessed_correct=body.self_assessed_correct,
+        point_checks=body.point_checks,
         expected_version=body.expected_version,
     )
 

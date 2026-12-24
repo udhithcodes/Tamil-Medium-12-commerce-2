@@ -3,18 +3,25 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
   Eye,
+  EyeOff,
   Loader2,
   Lock,
   RefreshCw,
   Unlock,
+  X,
   XCircle,
   AlertTriangle,
 } from 'lucide-react';
 import { apiRequest } from '../services/api';
 import { RichAnswerText } from '../components/RichAnswerText';
-import type { LearningAnswerFeedback, LearningSessionState } from '../types';
+import type {
+  LearningAnswerFeedback,
+  LearningBatchSummary,
+  LearningSessionState,
+} from '../types';
 import { QUESTION_TYPE_LABELS } from '../utils/format';
 
 export const LearningSessionPage: React.FC = () => {
@@ -26,10 +33,13 @@ export const LearningSessionPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [selectedOption, setSelectedOption] = useState<string>('');
   const [descriptiveInput, setDescriptiveInput] = useState<string>('');
+  const [pointChecks, setPointChecks] = useState<Record<number, 'yes' | 'no'>>({});
   const [revealedAnswer, setRevealedAnswer] = useState<boolean>(false);
   const [revealedAnswerText, setRevealedAnswerText] = useState<string | null>(null);
   const [loadingReveal, setLoadingReveal] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<LearningAnswerFeedback | null>(null);
+  const [activeBatchSummary, setActiveBatchSummary] = useState<LearningBatchSummary | null>(null);
+  const [pendingNextSession, setPendingNextSession] = useState<LearningSessionState | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const draftKey = `tn_learning_draft_${sessionId}`;
@@ -51,6 +61,7 @@ export const LearningSessionPage: React.FC = () => {
             if (parsed.question_id === s.current_question_id) {
               setSelectedOption(parsed.selectedOption || '');
               setDescriptiveInput(parsed.descriptiveInput || '');
+              setPointChecks(parsed.pointChecks || {});
             }
           }
         } catch {
@@ -72,21 +83,45 @@ export const LearningSessionPage: React.FC = () => {
           question_id: currentQ.id,
           selectedOption,
           descriptiveInput,
+          pointChecks,
         })
       );
     } catch {
       // ignore
     }
-  }, [currentQ, selectedOption, descriptiveInput, draftKey]);
+  }, [currentQ, selectedOption, descriptiveInput, pointChecks, draftKey]);
 
   const submitAnswer = async (selfAssessedCorrect?: boolean) => {
     if (!session || !currentQ) return;
     const isMcq = currentQ.question_type === 'mcq';
-    const answerVal = isMcq ? selectedOption : descriptiveInput || '(Self-reviewed with source answer)';
+    const isPointCheck =
+      (currentQ.question_type === 'very_short' || currentQ.question_type === 'short') &&
+      (currentQ.answer_points?.length || 0) > 0;
+
     if (isMcq && !selectedOption) {
       setError('Please select an answer option.');
       return;
     }
+
+    let formattedPointChecks: Array<{ point_index: number; point_text: string; status: 'yes' | 'no' }> | undefined;
+    if (isPointCheck && currentQ.answer_points) {
+      const missing = currentQ.answer_points.findIndex((_, idx) => !pointChecks[idx]);
+      if (missing !== -1) {
+        setError(`Please tick Yes or No for Point ${missing + 1}.`);
+        return;
+      }
+      formattedPointChecks = currentQ.answer_points.map((pt, idx) => ({
+        point_index: idx,
+        point_text: pt,
+        status: pointChecks[idx],
+      }));
+    }
+
+    const answerVal = isMcq
+      ? selectedOption
+      : isPointCheck
+        ? ''
+        : descriptiveInput || '(Self-reviewed with source answer)';
 
     setError(null);
     setSubmitting(true);
@@ -97,7 +132,8 @@ export const LearningSessionPage: React.FC = () => {
           session_id: session.id,
           question_id: currentQ.id,
           selected_answer: answerVal,
-          self_assessed_correct: selfAssessedCorrect,
+          self_assessed_correct: isPointCheck ? undefined : selfAssessedCorrect,
+          point_checks: formattedPointChecks,
           expected_version: session.version,
         }),
       });
@@ -110,18 +146,68 @@ export const LearningSessionPage: React.FC = () => {
     }
   };
 
+  const resetQuestionInputs = () => {
+    setFeedback(null);
+    setSelectedOption('');
+    setDescriptiveInput('');
+    setPointChecks({});
+    setRevealedAnswer(false);
+    setRevealedAnswerText(null);
+    setError(null);
+  };
+
   const handleNextQuestion = () => {
     if (!feedback) return;
+    if (feedback.batch_summary) {
+      setActiveBatchSummary(feedback.batch_summary);
+      setPendingNextSession(feedback.session);
+      resetQuestionInputs();
+      return;
+    }
     if (feedback.session_completed) {
       navigate(`/learning/results/${feedback.session.id}`);
       return;
     }
     setSession(feedback.session);
-    setFeedback(null);
-    setSelectedOption('');
-    setDescriptiveInput('');
-    setRevealedAnswer(false);
-    setRevealedAnswerText(null);
+    resetQuestionInputs();
+  };
+
+  const handleContinueFromBatchSummary = () => {
+    const nextSess = pendingNextSession || session;
+    if (!nextSess) return;
+    if (activeBatchSummary?.session_completed || nextSess.session_status === 'completed') {
+      navigate(`/learning/results/${nextSess.id}`);
+      return;
+    }
+    setSession(nextSess);
+    setPendingNextSession(null);
+    setActiveBatchSummary(null);
+    resetQuestionInputs();
+  };
+
+  const toggleRevealSourceAnswer = async () => {
+    if (!session || !currentQ) return;
+    if (revealedAnswer) {
+      setRevealedAnswer(false);
+      return;
+    }
+    if (revealedAnswerText !== null) {
+      setRevealedAnswer(true);
+      return;
+    }
+    setLoadingReveal(true);
+    setError(null);
+    try {
+      const rev = await apiRequest<{ answer_text: string | null }>(
+        `/api/learning/reveal/${session.id}/${currentQ.id}`
+      );
+      setRevealedAnswerText(rev.answer_text);
+      setRevealedAnswer(true);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoadingReveal(false);
+    }
   };
 
   if (loading) {
@@ -145,11 +231,197 @@ export const LearningSessionPage: React.FC = () => {
     );
   }
 
-  if (!session || !currentQ) {
+  if (!session) {
+    return null;
+  }
+
+  // Dedicated 5-Question Batch Summary View (shows how many Yes vs No before retrying missed questions)
+  if (activeBatchSummary) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <div className="text-xs font-semibold text-navy-700">{session.chapter_title}</div>
+              <h1 className="text-xl sm:text-2xl font-bold text-navy-900 mt-0.5">
+                Batch {activeBatchSummary.batch_number} Summary ({activeBatchSummary.total_questions} Questions)
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                {activeBatchSummary.has_retry_questions
+                  ? 'Ask your friend to re-read the missed questions below and answer them again correctly.'
+                  : activeBatchSummary.session_completed
+                    ? 'All questions in this practice session are completed!'
+                    : `All ${activeBatchSummary.total_questions} questions passed! Batch ${activeBatchSummary.batch_number + 1} is now unlocked.`}
+              </p>
+            </div>
+            <span
+              className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${
+                activeBatchSummary.has_retry_questions
+                  ? 'bg-red-100 text-red-800'
+                  : 'bg-emerald-100 text-emerald-800'
+              }`}
+            >
+              {activeBatchSummary.has_retry_questions
+                ? `${activeBatchSummary.retry_count} Question(s) Need Re-Test`
+                : 'Batch Passed 100%'}
+            </span>
+          </div>
+
+          {/* Question & Point Totals */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-center">
+              <div className="text-2xl font-bold text-emerald-700 tabular-nums">
+                {activeBatchSummary.correct_questions_count}
+              </div>
+              <div className="text-xs font-semibold text-emerald-900 mt-0.5">
+                Correct (All Yes)
+              </div>
+            </div>
+            <div className="rounded-xl border border-red-200 bg-red-50/70 p-3.5 text-center">
+              <div className="text-2xl font-bold text-red-700 tabular-nums">
+                {activeBatchSummary.incorrect_questions_count}
+              </div>
+              <div className="text-xs font-semibold text-red-900 mt-0.5">
+                Missed (Had No)
+              </div>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-white p-3.5 text-center">
+              <div className="text-2xl font-bold text-emerald-700 tabular-nums">
+                {activeBatchSummary.total_yes_points}
+              </div>
+              <div className="text-xs text-slate-600 mt-0.5">Total Yes Ticks</div>
+            </div>
+            <div className="rounded-xl border border-red-200 bg-white p-3.5 text-center">
+              <div className="text-2xl font-bold text-red-700 tabular-nums">
+                {activeBatchSummary.total_no_points}
+              </div>
+              <div className="text-xs text-slate-600 mt-0.5">Total No Ticks</div>
+            </div>
+          </div>
+
+          {/* Per-Question Breakdown in Batch */}
+          <div className="space-y-3">
+            <h2 className="text-sm font-bold text-navy-900">Question-by-Question Check</h2>
+            {activeBatchSummary.items.map((item) => (
+              <div
+                key={item.question_id}
+                className={`rounded-xl border-2 p-4 space-y-2.5 ${
+                  item.is_correct
+                    ? 'border-emerald-200 bg-emerald-50/40'
+                    : 'border-red-200 bg-red-50/50'
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                    <span className="px-2 py-0.5 rounded-md bg-navy-900 text-white text-xs font-bold shrink-0">
+                      Q{item.order_in_batch}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm text-slate-900 break-words">
+                        {item.question_text}
+                      </p>
+                      <span className="text-[11px] text-slate-500">
+                        {QUESTION_TYPE_LABELS[item.question_type].ta} • {item.marks}{' '}
+                        {item.marks === 1 ? 'Mark' : 'Marks'}
+                        {item.attempt_number > 1 ? ` • Attempt #${item.attempt_number}` : ''}
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${
+                      item.is_correct
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-red-100 text-red-800'
+                    }`}
+                  >
+                    {item.is_correct ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <XCircle className="w-3.5 h-3.5" />
+                    )}
+                    {item.is_point_check
+                      ? `${item.yes_count} Yes / ${item.no_count} No`
+                      : item.is_correct
+                        ? 'Correct'
+                        : 'Needs Retry'}
+                  </span>
+                </div>
+
+                {item.points && item.points.length > 0 && (
+                  <div className="grid sm:grid-cols-2 gap-1.5 pt-1">
+                    {item.points.map((pt) => (
+                      <div
+                        key={pt.point_index}
+                        className={`text-xs px-2.5 py-1.5 rounded-lg border flex items-start gap-2 ${
+                          pt.status === 'yes'
+                            ? 'bg-white border-emerald-200 text-emerald-950'
+                            : 'bg-red-100/70 border-red-300 text-red-950 font-medium'
+                        }`}
+                      >
+                        {pt.status === 'yes' ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                        ) : (
+                          <X className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                        )}
+                        <span className="whitespace-pre-line break-words min-w-0">
+                          {pt.point_text}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <button
+            onClick={handleContinueFromBatchSummary}
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-white text-sm font-bold ${
+              activeBatchSummary.has_retry_questions
+                ? 'bg-red-600 hover:bg-red-700'
+                : 'bg-navy-900 hover:bg-navy-800'
+            }`}
+          >
+            {activeBatchSummary.session_completed ? (
+              <>
+                View Final Results <ArrowRight className="w-4 h-4" />
+              </>
+            ) : activeBatchSummary.has_retry_questions ? (
+              <>
+                <RefreshCw className="w-4 h-4" />
+                Re-test Missed Questions ({activeBatchSummary.retry_count})
+              </>
+            ) : (
+              <>
+                <Unlock className="w-4 h-4" />
+                Start Batch {activeBatchSummary.batch_number + 1}
+              </>
+            )}
+          </button>
+        </div>
+
+        <div className="text-center">
+          <Link to="/dashboard" className="text-xs text-slate-500 hover:text-navy-800 underline">
+            Return to Dashboard (progress is saved automatically)
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentQ) {
     return null;
   }
 
   const isMcq = currentQ.question_type === 'mcq';
+  const answerPoints = currentQ.answer_points || [];
+  const isPointChecklist =
+    (currentQ.question_type === 'very_short' || currentQ.question_type === 'short') &&
+    answerPoints.length > 0;
+  const yesTickCount = answerPoints.filter((_, idx) => pointChecks[idx] === 'yes').length;
+  const noTickCount = answerPoints.filter((_, idx) => pointChecks[idx] === 'no').length;
+  const remainingPointsToTick = answerPoints.length - yesTickCount - noTickCount;
+
   const typeInfo = QUESTION_TYPE_LABELS[currentQ.question_type];
   const displaySession = feedback ? feedback.session : session;
   const retryCount = displaySession.retry_queue.length;
@@ -326,8 +598,133 @@ export const LearningSessionPage: React.FC = () => {
           </div>
         )}
 
-        {/* Descriptive Question Interface */}
-        {!isMcq && (
+        {/* 2-Mark & 3-Mark Point-by-Point Yes/No Verification Checklist (No Writing Box) */}
+        {isPointChecklist && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-navy-50/70 border border-navy-100 rounded-xl px-3.5 py-2.5">
+              <div>
+                <div className="text-xs sm:text-sm font-bold text-navy-900">
+                  Answer Points ({answerPoints.length} Points)
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  Check each point as your friend answers — tick <strong>Yes</strong> if said correctly or <strong>No</strong> if missed.
+                </div>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-bold tabular-nums">
+                <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+                  {yesTickCount} Yes
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-red-100 text-red-800">
+                  {noTickCount} No
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              {answerPoints.map((pt, idx) => {
+                const status = pointChecks[idx];
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded-xl border-2 p-3.5 sm:p-4 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                      status === 'yes'
+                        ? 'border-emerald-400 bg-emerald-50/70'
+                        : status === 'no'
+                          ? 'border-red-400 bg-red-50/70'
+                          : 'border-slate-200 bg-slate-50/50'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <span className="w-6 h-6 rounded-lg bg-navy-900 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        {idx + 1}
+                      </span>
+                      <p className="text-sm sm:text-base font-medium text-slate-900 whitespace-pre-line break-words min-w-0">
+                        {pt}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                      <button
+                        type="button"
+                        disabled={Boolean(feedback)}
+                        onClick={() =>
+                          setPointChecks((prev) => ({ ...prev, [idx]: 'yes' }))
+                        }
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border-2 transition-all ${
+                          status === 'yes'
+                            ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+                            : 'bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                        } disabled:opacity-75`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        Yes
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(feedback)}
+                        onClick={() =>
+                          setPointChecks((prev) => ({ ...prev, [idx]: 'no' }))
+                        }
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border-2 transition-all ${
+                          status === 'no'
+                            ? 'bg-red-600 border-red-600 text-white shadow-sm'
+                            : 'bg-white border-red-300 text-red-700 hover:bg-red-50'
+                        } disabled:opacity-75`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        No
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {!feedback && (
+                <button
+                  type="button"
+                  disabled={submitting || remainingPointsToTick > 0}
+                  onClick={() => void submitAnswer()}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-navy-800 hover:bg-navy-700 text-white font-semibold text-sm disabled:opacity-50"
+                >
+                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {remainingPointsToTick > 0
+                    ? `Tick Yes or No for All Points (${remainingPointsToTick} Left)`
+                    : `Save Point Check (${yesTickCount} Yes, ${noTickCount} No)`}
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={loadingReveal}
+                onClick={() => void toggleRevealSourceAnswer()}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-navy-50 hover:bg-navy-100 text-navy-800 text-sm font-semibold border border-navy-200 disabled:opacity-60"
+              >
+                {loadingReveal ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : revealedAnswer ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+                {revealedAnswer ? 'Hide Source Answer' : 'Reveal Source Answer'}
+              </button>
+            </div>
+
+            {revealedAnswer && revealedAnswerText && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5">
+                <div className="text-xs font-bold text-navy-800 mb-2">
+                  Source Study Material Answer:
+                </div>
+                <RichAnswerText text={revealedAnswerText} className="text-sm" />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 5-Mark Long Answer (and fallback) Descriptive Interface */}
+        {!isMcq && !isPointChecklist && (
           <div className="space-y-4">
             <textarea
               value={descriptiveInput}
@@ -341,21 +738,7 @@ export const LearningSessionPage: React.FC = () => {
               <button
                 type="button"
                 disabled={loadingReveal}
-                onClick={async () => {
-                  setLoadingReveal(true);
-                  setError(null);
-                  try {
-                    const rev = await apiRequest<{ answer_text: string | null }>(
-                      `/api/learning/reveal/${session.id}/${currentQ.id}`
-                    );
-                    setRevealedAnswerText(rev.answer_text);
-                    setRevealedAnswer(true);
-                  } catch (err) {
-                    setError((err as Error).message);
-                  } finally {
-                    setLoadingReveal(false);
-                  }
-                }}
+                onClick={() => void toggleRevealSourceAnswer()}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-navy-50 hover:bg-navy-100 text-navy-800 text-sm font-semibold border border-navy-200 disabled:opacity-60"
               >
                 {loadingReveal ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
@@ -471,7 +854,11 @@ export const LearningSessionPage: React.FC = () => {
                 onClick={handleNextQuestion}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold"
               >
-                {feedback.session_completed ? 'View Results' : 'Next Question'}
+                {feedback.batch_summary
+                  ? `View Batch ${feedback.batch_summary.batch_number} Summary (${feedback.batch_summary.total_questions} Questions)`
+                  : feedback.session_completed
+                    ? 'View Results'
+                    : 'Next Question'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
