@@ -335,3 +335,48 @@ def test_admin_rbac_and_verification_workflow():
     # Student sees newly verified count in availability
     av = client.get("/api/exams/availability", headers=STUDENT_A).json()
     assert av["mcq_only_count"] == 139
+
+
+def test_overlapping_version_answers_and_final_submit_items_are_never_dropped():
+    start = client.post("/api/exams/start", headers=STUDENT_A, json={
+        "exam_mode": "100_q", "include_descriptive": False, "duration_minutes": 60,
+    })
+    assert start.status_code == 200
+    exam = start.json()
+    q_ids = [q["question_id"] for q in exam["questions"]]
+
+    with SessionLocal() as db:
+        keys = {
+            q.id: q.correct_answer
+            for q in db.query(Question).filter(Question.id.in_(q_ids)).all()
+        }
+
+    # Simulate rapid concurrent clicks all carrying stale expected_version=1
+    for i in range(95):
+        r = client.post(f"/api/exams/{exam['id']}/answer", headers=STUDENT_A, json={
+            "question_id": q_ids[i],
+            "selected_answer": keys[q_ids[i]],
+            "is_visited": True,
+            "current_question_index": i + 1,
+            "expected_version": 1,
+        })
+        assert r.status_code == 200
+        payload = r.json()
+        assert payload["saved"] is True
+        assert payload["conflict"] is False
+
+    # Final 5 questions sent atomically alongside /submit (even without prior /autosave)
+    final_items = [
+        {"question_id": q_ids[i], "selected_answer": keys[q_ids[i]], "is_visited": True}
+        for i in range(95, 100)
+    ]
+    res = client.post(f"/api/exams/{exam['id']}/submit", headers=STUDENT_A, json={
+        "current_question_index": 99,
+        "items": final_items,
+    }).json()
+
+    assert res["correct_count"] == 100
+    assert res["wrong_count"] == 0
+    assert res["unanswered_count"] == 0
+    assert res["obtained_marks"] == 100.0
+    assert res["percentage"] == 100.0

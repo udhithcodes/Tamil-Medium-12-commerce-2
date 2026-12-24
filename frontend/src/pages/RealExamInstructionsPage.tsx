@@ -33,7 +33,7 @@ export const RealExamInstructionsPage: React.FC = () => {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-sm space-y-6">
+      <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-10 shadow-sm space-y-6">
         <div className="border-b border-slate-100 pb-4">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-navy-50 text-navy-800 text-xs font-semibold mb-2">
             <ShieldCheck className="w-3.5 h-3.5" /> Examination Guidelines
@@ -104,18 +104,18 @@ export const RealExamInstructionsPage: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col sm:flex-row flex-wrap gap-3">
           <button
             disabled={!agreed || starting}
             onClick={startExam}
-            className="flex-1 min-w-[200px] px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 min-w-0 sm:min-w-[200px] px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {starting && <Loader2 className="w-4 h-4 animate-spin" />}
             Begin Examination
           </button>
           <Link
             to="/exam/setup"
-            className="px-5 py-3.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-medium"
+            className="px-5 py-3.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-medium text-center"
           >
             Back
           </Link>

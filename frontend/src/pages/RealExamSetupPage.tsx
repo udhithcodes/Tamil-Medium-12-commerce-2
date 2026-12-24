@@ -110,7 +110,7 @@ export const RealExamSetupPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-6 shadow-sm">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-8 space-y-6 shadow-sm">
         {/* Exam mode selection */}
         <div>
           <label className="block text-sm font-bold text-navy-900 mb-3">
@@ -144,8 +144,8 @@ export const RealExamSetupPage: React.FC = () => {
         </div>
 
         {/* Include descriptive toggle */}
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-4">
-          <div>
+        <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
             <div className="font-semibold text-sm text-slate-900">
               Include Descriptive Questions (Very Short / Short / Long)
             </div>
@@ -157,7 +157,7 @@ export const RealExamSetupPage: React.FC = () => {
             type="checkbox"
             checked={includeDescriptive}
             onChange={(e) => setIncludeDescriptive(e.target.checked)}
-            className="w-5 h-5 mt-1 accent-navy-800"
+            className="w-5 h-5 mt-1 accent-navy-800 shrink-0"
           />
         </div>
 
@@ -199,7 +199,7 @@ export const RealExamSetupPage: React.FC = () => {
             max={300}
             value={durationMinutes}
             onChange={(e) => setDurationMinutes(Number(e.target.value) || 60)}
-            className="w-40 px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold tabular-nums"
+            className="w-full sm:w-44 px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold tabular-nums"
           />
         </div>
 

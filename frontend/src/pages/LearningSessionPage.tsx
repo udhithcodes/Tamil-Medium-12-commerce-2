@@ -158,7 +158,7 @@ export const LearningSessionPage: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-5">
       {/* Top Batch & Progress Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-xs font-semibold text-navy-700">{session.chapter_title}</div>
@@ -209,7 +209,7 @@ export const LearningSessionPage: React.FC = () => {
           })}
 
           {hasNextBatch && (
-            <div className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium">
+            <div className="w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center sm:justify-start gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium">
               {feedback?.batch_unlocked_next ? (
                 <>
                   <Unlock className="w-3.5 h-3.5 text-emerald-600" />
@@ -247,7 +247,7 @@ export const LearningSessionPage: React.FC = () => {
       )}
 
       {/* Main Question Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-8 shadow-sm space-y-5 sm:space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-2.5 py-1 rounded-lg bg-navy-900 text-white text-xs font-bold">
@@ -277,7 +277,7 @@ export const LearningSessionPage: React.FC = () => {
         )}
 
         {/* PDF Tamil Question Text */}
-        <h2 className="text-lg sm:text-xl font-bold text-slate-900 leading-relaxed">
+        <h2 className="text-base sm:text-xl font-bold text-slate-900 leading-relaxed break-words">
           {currentQ.question_text}
         </h2>
 
@@ -317,7 +317,9 @@ export const LearningSessionPage: React.FC = () => {
                   >
                     {opt.key}
                   </span>
-                  <span className="pt-1 text-sm sm:text-base font-medium">{opt.text}</span>
+                  <span className="pt-1 text-sm sm:text-base font-medium break-words min-w-0">
+                    {opt.text}
+                  </span>
                 </button>
               );
             })}

@@ -36,9 +36,20 @@ export function loadExamBackup<T>(examId: string): T | null {
 export function queuePendingExamChange(examId: string, change: PendingExamChange) {
   try {
     const map = getPendingExamChanges(examId);
+    const existing = map[change.question_id];
     map[change.question_id] = {
-      ...(map[change.question_id] || {}),
-      ...change,
+      question_id: change.question_id,
+      ...(existing?.selected_answer !== undefined ? { selected_answer: existing.selected_answer } : {}),
+      ...(existing?.is_marked_for_review !== undefined
+        ? { is_marked_for_review: existing.is_marked_for_review }
+        : {}),
+      ...(existing?.is_visited !== undefined ? { is_visited: existing.is_visited } : {}),
+      ...(change.selected_answer !== undefined ? { selected_answer: change.selected_answer } : {}),
+      ...(change.is_marked_for_review !== undefined
+        ? { is_marked_for_review: change.is_marked_for_review }
+        : {}),
+      ...(change.is_visited !== undefined ? { is_visited: change.is_visited } : {}),
+      updated_at: change.updated_at,
     };
     localStorage.setItem(examQueueKey(examId), JSON.stringify(map));
   } catch {
@@ -52,6 +63,27 @@ export function getPendingExamChanges(examId: string): Record<string, PendingExa
     return raw ? (JSON.parse(raw) as Record<string, PendingExamChange>) : {};
   } catch {
     return {};
+  }
+}
+
+export function removeSyncedExamChanges(examId: string, syncedItems: PendingExamChange[]) {
+  try {
+    const map = getPendingExamChanges(examId);
+    let remaining = 0;
+    for (const item of syncedItems) {
+      const current = map[item.question_id];
+      if (current && current.updated_at === item.updated_at) {
+        delete map[item.question_id];
+      }
+    }
+    remaining = Object.keys(map).length;
+    if (remaining === 0) {
+      localStorage.removeItem(examQueueKey(examId));
+    } else {
+      localStorage.setItem(examQueueKey(examId), JSON.stringify(map));
+    }
+  } catch {
+    // ignore
   }
 }
 

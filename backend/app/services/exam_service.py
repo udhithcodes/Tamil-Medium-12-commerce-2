@@ -411,14 +411,6 @@ def save_single_exam_answer(
             detail=f"Exam is no longer active (status: {exam.exam_status}).",
         )
 
-    if expected_version is not None and expected_version < exam.version:
-        return {
-            "conflict": True,
-            "version": exam.version,
-            "remaining_time": remaining,
-            "detail": "Newer exam state exists on server.",
-        }
-
     eq = db.scalar(
         select(ExamQuestion).where(ExamQuestion.exam_id == exam.id, ExamQuestion.question_id == question_id)
     )
@@ -451,6 +443,54 @@ def save_single_exam_answer(
     }
 
 
+def _apply_exam_items(
+    db: Session,
+    exam: Exam,
+    items: list[ExamAutosaveItem],
+    current_question_index: int | None,
+) -> tuple[int, bool]:
+    """Applies a batch of question updates for an active exam without querying unrelated rows."""
+    updated_count = 0
+    changed = False
+
+    if items:
+        q_ids = [item.question_id for item in items]
+        eq_map = {
+            eq.question_id: eq
+            for eq in db.scalars(
+                select(ExamQuestion).where(
+                    ExamQuestion.exam_id == exam.id,
+                    ExamQuestion.question_id.in_(q_ids),
+                )
+            ).all()
+        }
+        now = utcnow()
+        for item in items:
+            eq = eq_map.get(item.question_id)
+            if not eq:
+                continue
+            if item.selected_answer is not None:
+                eq.selected_answer = item.selected_answer
+                eq.is_answered = bool(item.selected_answer.strip())
+            if item.is_marked_for_review is not None:
+                eq.is_marked_for_review = item.is_marked_for_review
+            if item.is_visited is not None:
+                eq.is_visited = item.is_visited
+            eq.updated_at = now
+            updated_count += 1
+            changed = True
+
+    if (
+        current_question_index is not None
+        and 0 <= current_question_index < exam.total_questions
+        and exam.current_question_index != current_question_index
+    ):
+        exam.current_question_index = current_question_index
+        changed = True
+
+    return updated_count, changed
+
+
 def autosave_exam(
     db: Session,
     user_id: str,
@@ -472,30 +512,11 @@ def autosave_exam(
             "version": exam.version,
         }
 
-    eq_map = {
-        eq.question_id: eq
-        for eq in db.scalars(select(ExamQuestion).where(ExamQuestion.exam_id == exam.id)).all()
-    }
-    updated_count = 0
-    for item in items:
-        eq = eq_map.get(item.question_id)
-        if not eq:
-            continue
-        if item.selected_answer is not None:
-            eq.selected_answer = item.selected_answer
-            eq.is_answered = bool(item.selected_answer.strip())
-        if item.is_marked_for_review is not None:
-            eq.is_marked_for_review = item.is_marked_for_review
-        if item.is_visited is not None:
-            eq.is_visited = item.is_visited
-        eq.updated_at = utcnow()
-        updated_count += 1
-
-    if current_question_index is not None and 0 <= current_question_index < exam.total_questions:
-        exam.current_question_index = current_question_index
+    updated_count, changed = _apply_exam_items(db, exam, items, current_question_index)
 
     exam.remaining_time = remaining
-    exam.version = (exam.version or 1) + 1
+    if changed:
+        exam.version = (exam.version or 1) + 1
     exam.updated_at = utcnow()
     db.commit()
 
@@ -509,10 +530,20 @@ def autosave_exam(
     }
 
 
-def submit_exam(db: Session, user_id: str, exam_id: str) -> dict[str, Any]:
+def submit_exam(
+    db: Session,
+    user_id: str,
+    exam_id: str,
+    items: list[ExamAutosaveItem] | None = None,
+    current_question_index: int | None = None,
+) -> dict[str, Any]:
     exam = db.get(Exam, exam_id)
     if not exam or exam.user_id != user_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Exam not found.")
+
+    if exam.exam_status == "in_progress" and (items or current_question_index is not None):
+        _apply_exam_items(db, exam, items or [], current_question_index)
+        db.flush()
 
     forced = "expired" if (exam.exam_status == "in_progress" and compute_remaining_seconds(exam) <= 0) else (
         exam.exam_status if exam.exam_status in ("submitted", "expired") else "submitted"

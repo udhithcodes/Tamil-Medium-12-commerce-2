@@ -43,7 +43,7 @@ export const RealExamResultsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-navy-900 text-white rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-navy-900 text-white rounded-3xl p-5 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
         <div>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold mb-2">
             <Award className="w-3.5 h-3.5 text-amber-300" />
@@ -74,7 +74,7 @@ export const RealExamResultsPage: React.FC = () => {
       </div>
 
       {/* Chapter-wise Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6">
         <h2 className="text-lg font-bold text-navy-900 mb-4">Chapter-wise Performance</h2>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
@@ -180,19 +180,21 @@ export const RealExamResultsPage: React.FC = () => {
                 </span>
               </div>
 
-              <p className="font-bold text-slate-900">{item.question_text}</p>
+              <p className="font-bold text-slate-900 break-words">{item.question_text}</p>
 
               <div className="grid sm:grid-cols-2 gap-3 text-sm">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 min-w-0">
                   <div className="text-[11px] font-semibold text-slate-500 mb-1">Your Answer:</div>
-                  <div className="text-slate-900 whitespace-pre-wrap">
+                  <div className="text-slate-900 whitespace-pre-wrap break-words">
                     {item.selected_answer || '— Not Answered —'}
                   </div>
                 </div>
                 {item.correct_answer && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 min-w-0">
                     <div className="text-[11px] font-semibold text-emerald-700 mb-1">Correct Answer:</div>
-                    <div className="text-emerald-950 font-semibold">{item.answer_text || item.correct_answer}</div>
+                    <div className="text-emerald-950 font-semibold break-words">
+                      {item.answer_text || item.correct_answer}
+                    </div>
                   </div>
                 )}
               </div>

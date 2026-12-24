@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -173,10 +173,17 @@ def api_autosave_exam(
 @router.post("/{exam_id}/submit")
 def api_submit_exam(
     exam_id: str,
+    body: ExamAutosaveRequest | None = Body(default=None),
     user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return submit_exam(db, user.id, exam_id)
+    return submit_exam(
+        db=db,
+        user_id=user.id,
+        exam_id=exam_id,
+        items=body.items if body else None,
+        current_question_index=body.current_question_index if body else None,
+    )
 
 
 @router.get("/{exam_id}/result")

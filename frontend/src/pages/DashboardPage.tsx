@@ -123,31 +123,31 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {/* Welcome Hero */}
-      <div className="bg-navy-900 text-white rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="space-y-2">
+      <div className="bg-navy-900 text-white rounded-3xl p-5 sm:p-8 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
+        <div className="space-y-2 min-w-0">
           <p className="text-navy-200 text-xs font-medium tracking-wide">
             Tamil Nadu Class 12 Commerce – Tamil Medium (2026–2027)
           </p>
-          <h1 className="text-2xl sm:text-3xl font-bold">
+          <h1 className="text-xl sm:text-3xl font-bold break-words">
             Welcome, {user?.full_name || 'Student'}!
           </h1>
           <p className="text-navy-200 text-sm max-w-xl">
             Practice all {data.total_questions} official PDF questions across {data.total_chapters} chapters using the 5-question retry system, or take realistic timed examinations.
           </p>
         </div>
-        <div className="flex flex-wrap gap-3 shrink-0">
+        <div className="flex flex-col sm:flex-row flex-wrap gap-3 shrink-0 w-full lg:w-auto">
           <Link
             to={data.active_learning_id ? `/learning/session/${data.active_learning_id}` : '/learning/setup'}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-navy-900 font-semibold text-sm hover:bg-navy-50 transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-navy-900 font-semibold text-sm hover:bg-navy-50 transition-colors"
           >
-            <GraduationCap className="w-4 h-4" />
+            <GraduationCap className="w-4 h-4 shrink-0" />
             {data.active_learning_id ? 'Continue Learning' : 'Start Learning Exam'}
           </Link>
           <Link
             to="/exam/setup"
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm transition-colors"
           >
-            <ClipboardCheck className="w-4 h-4" />
+            <ClipboardCheck className="w-4 h-4 shrink-0" />
             Start Real Exam
           </Link>
         </div>
@@ -214,7 +214,7 @@ export const DashboardPage: React.FC = () => {
 
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Chapter-wise progress */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6">
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 min-w-0">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-lg font-bold text-navy-900">Chapter-wise Progress</h2>
@@ -231,8 +231,8 @@ export const DashboardPage: React.FC = () => {
                 to={`/learning/setup?chapter=${ch.chapter_id}`}
                 className="block p-3.5 rounded-xl border border-slate-100 hover:border-navy-200 hover:bg-navy-50/40 transition-colors"
               >
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="text-sm font-medium text-slate-900">
+                <div className="flex items-start justify-between gap-2 mb-1.5 min-w-0">
+                  <span className="text-sm font-medium text-slate-900 min-w-0 break-words">
                     Chapter {ch.chapter_number} – {ch.tamil_title}
                   </span>
                   <span className="text-xs font-bold text-navy-800 tabular-nums shrink-0">
@@ -256,7 +256,7 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         {/* Recent Activity */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 min-w-0">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-lg font-bold text-navy-900">Recent Activity</h2>

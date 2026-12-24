@@ -7,6 +7,7 @@
   body {
     font-family: 'Noto Sans Tamil', 'Inter', system-ui, -apple-system, sans-serif;
     line-height: 1.65;
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4 {

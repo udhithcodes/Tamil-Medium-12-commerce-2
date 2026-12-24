@@ -82,7 +82,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     ));
 
   return (
-    <div className="min-h-screen flex bg-[#f3f5f9]">
+    <div className="min-h-screen flex bg-[#f3f5f9] overflow-x-hidden">
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
@@ -158,34 +158,39 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-4 sm:px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+      <div className="flex-1 flex flex-col min-w-0 w-full">
+        <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
-              className="lg:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100"
+              className="lg:hidden p-2 -ml-1 rounded-lg text-slate-700 hover:bg-slate-100 shrink-0"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="text-sm font-semibold text-navy-900 truncate">
-              Tamil Nadu Class 12 Commerce – Tamil Medium (2026–2027)
+            <span className="text-xs sm:text-sm font-semibold text-navy-900 truncate min-w-0">
+              <span className="sm:hidden">Class 12 Commerce (TM 2026–27)</span>
+              <span className="hidden sm:inline">
+                Tamil Nadu Class 12 Commerce – Tamil Medium (2026–2027)
+              </span>
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
+              className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap ${
                 online ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
               }`}
             >
-              {online ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+              {online ? <Wifi className="w-3.5 h-3.5 shrink-0" /> : <WifiOff className="w-3.5 h-3.5 shrink-0" />}
               {online ? 'Online' : 'Offline'}
             </span>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
+        <main className="flex-1 p-3.5 sm:p-6 lg:p-8 pb-20 sm:pb-8 max-w-7xl w-full mx-auto min-w-0">
+          {children}
+        </main>
       </div>
     </div>
   );

@@ -127,7 +127,7 @@ export const LearningSetupPage: React.FC = () => {
       )}
 
       {/* Setup Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-6 shadow-sm">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-8 space-y-6 shadow-sm">
         {/* Chapter select */}
         <div>
           <label className="block text-sm font-bold text-navy-900 mb-2">
@@ -136,7 +136,7 @@ export const LearningSetupPage: React.FC = () => {
           <select
             value={selectedChapter}
             onChange={(e) => setSelectedChapter(e.target.value)}
-            className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-navy-500"
+            className="w-full min-w-0 px-3.5 sm:px-4 py-3 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-navy-500"
           >
             <option value="">All 28 Chapters (403 Questions)</option>
             {chapters.map((ch) => (
@@ -244,7 +244,7 @@ export const LearningSetupPage: React.FC = () => {
           <button
             disabled={starting}
             onClick={() => handleStart(false)}
-            className="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white font-semibold text-sm disabled:opacity-60"
+            className="flex-1 min-w-0 sm:min-w-[200px] inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white font-semibold text-sm disabled:opacity-60"
           >
             {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
             Start / Resume Learning Exam

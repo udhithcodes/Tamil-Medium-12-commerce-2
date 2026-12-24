@@ -11,8 +11,8 @@ export const ProfilePage: React.FC = () => {
     <div className="max-w-2xl mx-auto space-y-6">
       <h1 className="text-2xl font-bold text-navy-900">Student Profile</h1>
 
-      <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm space-y-6">
-        <div className="flex items-center gap-5">
+      <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-6">
+        <div className="flex items-center gap-4 sm:gap-5 min-w-0">
           {user.avatar_url ? (
             <img
               src={user.avatar_url}
@@ -24,9 +24,9 @@ export const ProfilePage: React.FC = () => {
               {(user.full_name || 'S')[0].toUpperCase()}
             </div>
           )}
-          <div>
-            <h2 className="text-xl font-bold text-navy-900">{user.full_name}</h2>
-            <p className="text-sm text-slate-600">{user.email}</p>
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold text-navy-900 break-words">{user.full_name}</h2>
+            <p className="text-sm text-slate-600 break-all">{user.email}</p>
             <span className="inline-flex items-center gap-1 mt-2 px-3 py-0.5 rounded-full bg-navy-50 text-navy-800 text-xs font-semibold">
               <Shield className="w-3 h-3" /> {user.role === 'admin' ? 'Administrator' : 'Student'}
             </span>
