@@ -3,6 +3,8 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -20,13 +22,15 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings = get_settings()
-    # Create tables automatically for SQLite local dev/testing.
-    # For Supabase PostgreSQL, run supabase/migrations/001_initial_schema.sql first;
-    # create_all is a safe no-op for tables that already exist.
-    if not settings.is_postgres:
+    is_vercel = os.environ.get("VERCEL") == "1"
+    # Create tables automatically for local SQLite dev/testing.
+    # On Vercel/production, run supabase/migrations/001_initial_schema.sql in Supabase first.
+    if not settings.is_postgres and not is_vercel:
         Base.metadata.create_all(bind=engine)
         with SessionLocal() as db:
             seed_database_if_empty(db)
+    elif is_vercel and not settings.is_postgres:
+        logger.error("DATABASE_URL is not configured on Vercel; PostgreSQL connection required.")
     logger.info("Started %s (env=%s)", settings.app_name, settings.environment)
     yield
 

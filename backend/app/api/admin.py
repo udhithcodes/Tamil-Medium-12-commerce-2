@@ -94,17 +94,34 @@ def admin_extraction_report(
         return file_report
 
     rep = db.scalar(select(ExtractionReport).order_by(ExtractionReport.created_at.desc()).limit(1))
-    if not rep:
+    total_q = db.scalar(select(func.count(Question.id))) or 0
+    verified_q = db.scalar(select(func.count(Question.id)).where(Question.is_verified.is_(True))) or 0
+    flagged_q = db.scalar(select(func.count(Question.id)).where(Question.needs_review.is_(True))) or 0
+    verified_mcqs = (
+        db.scalar(
+            select(func.count(Question.id)).where(
+                Question.question_type == "mcq",
+                Question.is_verified.is_(True),
+                Question.correct_answer.is_not(None),
+            )
+        )
+        or 0
+    )
+    total_ch = db.scalar(select(func.count(Chapter.id))) or 0
+    if not rep and total_q == 0:
         raise HTTPException(status_code=404, detail="Extraction report not found.")
     return {
-        "source_document": rep.source_document,
-        "total_pages": rep.total_pages,
-        "total_chapters": rep.total_chapters,
-        "total_questions": rep.total_questions,
-        "verified_questions": rep.verified_questions,
-        "flagged_for_review": rep.flagged_for_review,
-        "breakdown_by_type": rep.breakdown_by_type,
-        "notes": [rep.report_notes] if rep.report_notes else [],
+        "source_document": rep.source_document if rep else "12th Commerce New Study Materials TM 2026–2027",
+        "total_pages": rep.total_pages if rep else 73,
+        "content_pages_covered": "2-73",
+        "total_chapters": total_ch,
+        "total_questions": total_q,
+        "verified_questions": verified_q,
+        "unverified_questions": total_q - verified_q,
+        "flagged_for_review": flagged_q,
+        "verified_mcqs_available_for_real_exam": verified_mcqs,
+        "breakdown_by_type": rep.breakdown_by_type if rep else {},
+        "notes": [rep.report_notes] if (rep and rep.report_notes) else [],
     }
 
 
