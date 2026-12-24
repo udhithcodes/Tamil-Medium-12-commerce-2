@@ -133,18 +133,27 @@ export const LearningSetupPage: React.FC = () => {
           <label className="block text-sm font-bold text-navy-900 mb-2">
             1. Select Chapter
           </label>
-          <select
-            value={selectedChapter}
-            onChange={(e) => setSelectedChapter(e.target.value)}
-            className="w-full min-w-0 px-3.5 sm:px-4 py-3 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-navy-500"
-          >
-            <option value="">All 28 Chapters (403 Questions)</option>
-            {chapters.map((ch) => (
-              <option key={ch.id} value={ch.id}>
-                Chapter {ch.chapter_number} – {ch.tamil_title} ({ch.total_questions} questions)
-              </option>
-            ))}
-          </select>
+          {(() => {
+            const totalVerified = chapters.reduce(
+              (acc, c) => acc + (c.verified_total_questions ?? c.total_questions),
+              0
+            );
+            return (
+              <select
+                value={selectedChapter}
+                onChange={(e) => setSelectedChapter(e.target.value)}
+                className="w-full min-w-0 px-3.5 sm:px-4 py-3 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-navy-500"
+              >
+                <option value="">All 28 Chapters ({totalVerified} Questions)</option>
+                {chapters.map((ch) => (
+                  <option key={ch.id} value={ch.id}>
+                    Chapter {ch.chapter_number} – {ch.tamil_title} (
+                    {ch.verified_total_questions ?? ch.total_questions} questions)
+                  </option>
+                ))}
+              </select>
+            );
+          })()}
         </div>
 
         {/* Question types */}
@@ -185,6 +194,13 @@ export const LearningSetupPage: React.FC = () => {
             {(['mcq', 'very_short', 'short', 'long'] as QuestionType[]).map((qt) => {
               const info = QUESTION_TYPE_LABELS[qt];
               const active = selectedTypes.includes(qt);
+              const targetChapters = selectedChapter
+                ? chapters.filter((c) => c.id === selectedChapter)
+                : chapters;
+              const qtCount = targetChapters.reduce(
+                (sum, c) => sum + (c.verified_breakdown?.[qt] ?? c.breakdown[qt] ?? 0),
+                0
+              );
               return (
                 <button
                   key={qt}
@@ -197,7 +213,7 @@ export const LearningSetupPage: React.FC = () => {
                   <div>
                     <div className="font-semibold text-sm text-slate-900">{info.ta}</div>
                     <div className="text-xs text-slate-500">
-                      {info.marks} {info.marks === 1 ? 'mark' : 'marks'} each
+                      {info.marks} {info.marks === 1 ? 'mark' : 'marks'} each • {qtCount} questions
                     </div>
                   </div>
                   {active && <CheckCircle2 className="w-5 h-5 text-navy-700 shrink-0" />}

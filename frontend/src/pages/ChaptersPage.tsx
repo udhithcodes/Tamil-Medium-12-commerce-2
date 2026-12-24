@@ -150,24 +150,24 @@ export const ChaptersPage: React.FC = () => {
                   {ch.tamil_title}
                 </h3>
                 <div className="text-[11px] text-slate-500 mb-3">
-                  Pages: {ch.source_pages || '-'} • Total: {ch.total_questions} questions
+                  Pages: {ch.source_pages || '-'} • Total: {ch.verified_total_questions ?? ch.total_questions} questions
                 </div>
 
                 <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] mb-4">
                   <div className="bg-slate-50 rounded-lg py-1.5">
-                    <div className="font-bold text-navy-800">{ch.breakdown.mcq}</div>
+                    <div className="font-bold text-navy-800">{ch.verified_breakdown?.mcq ?? ch.breakdown.mcq}</div>
                     <div className="text-slate-500">MCQ</div>
                   </div>
                   <div className="bg-slate-50 rounded-lg py-1.5">
-                    <div className="font-bold text-navy-800">{ch.breakdown.very_short}</div>
+                    <div className="font-bold text-navy-800">{ch.verified_breakdown?.very_short ?? ch.breakdown.very_short}</div>
                     <div className="text-slate-500">2M</div>
                   </div>
                   <div className="bg-slate-50 rounded-lg py-1.5">
-                    <div className="font-bold text-navy-800">{ch.breakdown.short}</div>
+                    <div className="font-bold text-navy-800">{ch.verified_breakdown?.short ?? ch.breakdown.short}</div>
                     <div className="text-slate-500">3M</div>
                   </div>
                   <div className="bg-slate-50 rounded-lg py-1.5">
-                    <div className="font-bold text-navy-800">{ch.breakdown.long}</div>
+                    <div className="font-bold text-navy-800">{ch.verified_breakdown?.long ?? ch.breakdown.long}</div>
                     <div className="text-slate-500">5M</div>
                   </div>
                 </div>

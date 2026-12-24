@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -64,7 +64,14 @@ def get_profile_progress(
         .order_by(Chapter.display_order)
     ).all()
     published_questions = db.execute(
-        select(Question.id, Question.chapter_id).where(Question.is_published.is_(True))
+        select(Question.id, Question.chapter_id).where(
+            Question.is_published.is_(True),
+            Question.is_verified.is_(True),
+            or_(
+                Question.question_type != "mcq",
+                Question.correct_answer.is_not(None),
+            ),
+        )
     ).all()
 
     total_chapters = len(chapters)

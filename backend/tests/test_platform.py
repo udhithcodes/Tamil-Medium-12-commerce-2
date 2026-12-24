@@ -37,7 +37,7 @@ from app.core.config import get_settings  # noqa: E402
 from app.database.session import Base, SessionLocal, engine  # noqa: E402
 from app.database.seed import seed_database_if_empty  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models.entities import Exam, Question  # noqa: E402
+from app.models.entities import Exam, LearningSession, Question  # noqa: E402
 
 get_settings.cache_clear()
 
@@ -117,44 +117,48 @@ def test_five_question_retry_system_and_batch_locking():
 
     # Trying to jump to Batch 2 question directly must be rejected!
     with SessionLocal() as db:
-        q_keys = {q.id: q.correct_answer for q in db.query(Question).all()}
-        q_batch2 = db.query(Question).filter(
-            Question.chapter_id == ch1["id"],
-            Question.question_type == "very_short",
-            Question.question_number == "1",
-        ).first()
+        q_map = {q.id: q for q in db.query(Question).all()}
+        db_sess = db.get(LearningSession, sess["id"])
+        batch2_q_id = next(qid for qid in db_sess.question_order if qid not in sess["batch_question_ids"])
+        desc_in_sess_id = next(qid for qid in db_sess.question_order if q_map[qid].question_type == "very_short")
+
     bad_jump = client.post(
         "/api/learning/answer",
         headers=STUDENT_A,
-        json={"session_id": sess["id"], "question_id": q_batch2.id, "selected_answer": "test"},
+        json={"session_id": sess["id"], "question_id": batch2_q_id, "selected_answer": "test"},
     )
     assert bad_jump.status_code == 400
 
+    def answer_payload(qid: str, correct: bool) -> dict:
+        q_obj = q_map[qid]
+        if q_obj.question_type == "mcq":
+            return {
+                "session_id": sess["id"],
+                "question_id": qid,
+                "selected_answer": q_obj.correct_answer if correct else _wrong_option(q_obj.correct_answer),
+            }
+        return {
+            "session_id": sess["id"],
+            "question_id": qid,
+            "selected_answer": "ok" if correct else "missed",
+            "self_assessed_correct": correct,
+        }
+
     # Q1 Correct, Q2 Wrong, Q3 Correct, Q4 Wrong, Q5 Correct
-    r1 = client.post("/api/learning/answer", headers=STUDENT_A, json={
-        "session_id": sess["id"], "question_id": q1, "selected_answer": q_keys[q1],
-    }).json()
+    r1 = client.post("/api/learning/answer", headers=STUDENT_A, json=answer_payload(q1, True)).json()
     assert r1["is_correct"] is True
 
-    r2 = client.post("/api/learning/answer", headers=STUDENT_A, json={
-        "session_id": sess["id"], "question_id": q2, "selected_answer": _wrong_option(q_keys[q2]),
-    }).json()
+    r2 = client.post("/api/learning/answer", headers=STUDENT_A, json=answer_payload(q2, False)).json()
     assert r2["is_correct"] is False
     assert r2["added_to_retry_queue"] is True
 
-    r3 = client.post("/api/learning/answer", headers=STUDENT_A, json={
-        "session_id": sess["id"], "question_id": q3, "selected_answer": q_keys[q3],
-    }).json()
+    r3 = client.post("/api/learning/answer", headers=STUDENT_A, json=answer_payload(q3, True)).json()
     assert r3["is_correct"] is True
 
-    r4 = client.post("/api/learning/answer", headers=STUDENT_A, json={
-        "session_id": sess["id"], "question_id": q4, "selected_answer": _wrong_option(q_keys[q4]),
-    }).json()
+    r4 = client.post("/api/learning/answer", headers=STUDENT_A, json=answer_payload(q4, False)).json()
     assert r4["is_correct"] is False
 
-    r5 = client.post("/api/learning/answer", headers=STUDENT_A, json={
-        "session_id": sess["id"], "question_id": q5, "selected_answer": q_keys[q5],
-    }).json()
+    r5 = client.post("/api/learning/answer", headers=STUDENT_A, json=answer_payload(q5, True)).json()
     # Batch 1 must NOT unlock Batch 2 because Q2 & Q4 failed!
     assert r5["batch_unlocked_next"] is False
     assert r5["session"]["current_batch"] == 1
@@ -168,24 +172,18 @@ def test_five_question_retry_system_and_batch_locking():
     assert resumed["current_question_id"] == q2
 
     # Retry Q2 Correct, Q4 Wrong again -> ONLY Q4 remains in retry queue!
-    rr2 = client.post("/api/learning/answer", headers=STUDENT_A, json={
-        "session_id": sess["id"], "question_id": q2, "selected_answer": q_keys[q2],
-    }).json()
+    rr2 = client.post("/api/learning/answer", headers=STUDENT_A, json=answer_payload(q2, True)).json()
     assert rr2["is_correct"] is True
     assert rr2["session"]["retry_queue"] == [q4]
     assert rr2["session"]["current_batch"] == 1
 
-    rr4_fail = client.post("/api/learning/answer", headers=STUDENT_A, json={
-        "session_id": sess["id"], "question_id": q4, "selected_answer": _wrong_option(q_keys[q4]),
-    }).json()
+    rr4_fail = client.post("/api/learning/answer", headers=STUDENT_A, json=answer_payload(q4, False)).json()
     assert rr4_fail["is_correct"] is False
     assert rr4_fail["session"]["retry_queue"] == [q4]
     assert rr4_fail["session"]["current_batch"] == 1
 
     # Finally answer Q4 Correct -> Batch 1 COMPLETED & Batch 2 UNLOCKED!
-    rr4_pass = client.post("/api/learning/answer", headers=STUDENT_A, json={
-        "session_id": sess["id"], "question_id": q4, "selected_answer": q_keys[q4],
-    }).json()
+    rr4_pass = client.post("/api/learning/answer", headers=STUDENT_A, json=answer_payload(q4, True)).json()
     assert rr4_pass["is_correct"] is True
     assert rr4_pass["batch_completed"] == 1
     assert rr4_pass["batch_unlocked_next"] is True
@@ -195,8 +193,7 @@ def test_five_question_retry_system_and_batch_locking():
     assert rr4_pass["session"]["required_retry_count"] == 2
 
     # Verify descriptive reveal works in Learning Mode
-    desc_q_id = rr4_pass["session"]["current_question_id"]
-    rev = client.get(f"/api/learning/reveal/{sess['id']}/{desc_q_id}", headers=STUDENT_A)
+    rev = client.get(f"/api/learning/reveal/{sess['id']}/{desc_in_sess_id}", headers=STUDENT_A)
     assert rev.status_code == 200
     assert rev.json()["answer_text"]
 
@@ -309,6 +306,46 @@ def test_real_exam_server_side_expiry_and_mixed_descriptive():
     assert res["pending_manual_marks"] == float(desc_q["marks"])
 
 
+def test_learning_exam_verified_counts_and_randomization():
+    expected_counts = {
+        ("mcq",): 138,
+        ("very_short",): 111,
+        ("short",): 84,
+        ("long",): 68,
+        ("mcq", "very_short", "short", "long"): 401,
+    }
+    for q_types, expected_total in expected_counts.items():
+        s1 = client.post(
+            "/api/learning/start",
+            headers=STUDENT_A,
+            json={"question_types": list(q_types), "restart": True},
+        )
+        assert s1.status_code == 200
+        d1 = s1.json()
+        assert d1["total_questions"] == expected_total
+
+        # Starting again (even with restart=False when 0 attempts!) must give a fresh random shuffle
+        s2 = client.post(
+            "/api/learning/start",
+            headers=STUDENT_A,
+            json={"question_types": list(q_types), "restart": False},
+        )
+        assert s2.status_code == 200
+        d2 = s2.json()
+        assert d2["total_questions"] == expected_total
+
+        with SessionLocal() as db:
+            o1 = list(db.get(LearningSession, d1["id"]).question_order)
+            o2 = list(db.get(LearningSession, d2["id"]).question_order)
+            assert len(o1) == len(set(o1)) == expected_total
+            assert o1 != o2
+
+            if q_types == ("mcq",):
+                # Ensure all 138 MCQs are verified and have a non-null answer key
+                qs = db.query(Question).filter(Question.id.in_(o1)).all()
+                assert all(q.is_verified and q.correct_answer for q in qs)
+
+
 def test_admin_rbac_and_verification_workflow():
     # Student cannot access admin routes
     assert client.get("/api/admin/overview", headers=STUDENT_A).status_code == 403
@@ -396,30 +433,27 @@ def test_two_and_three_mark_point_checklist_and_batch_summary():
     sess = start.json()
     assert len(sess["batch_question_ids"]) == 5
 
-    # 1-line / paragraph 2-mark answer (Q1) must stay 1 unbroken line without fragmenting words
+    # Verify 1-line/paragraph 2M answer keeps 1 unbroken line while 4-bullet answer keeps 4 points
+    from app.services.learning_service import split_answer_into_points  # noqa: PLC0415
+
+    with SessionLocal() as db:
+        ch1_vshorts = (
+            db.query(Question)
+            .filter(Question.question_type == "very_short", Question.question_number.in_(["1", "2"]))
+            .all()
+        )
+        ch1_q1 = next(q for q in ch1_vshorts if q.question_number == "1" and "மற்றவர்களின்" in (q.answer_text or ""))
+        ch1_q2 = next(q for q in ch1_vshorts if q.question_number == "2" and "கணக்கியல்" in (q.answer_text or ""))
+        assert len(split_answer_into_points(ch1_q1.answer_text, "very_short")) == 1
+        assert len(split_answer_into_points(ch1_q2.answer_text, "very_short")) == 4
+
+    # Check all 5 questions in randomized batch: Q1, Q3, Q5 all 'yes'; Q2 and Q4 get one 'no'
     curr = sess["current_question"]
-    assert curr["question_type"] == "very_short"
-    assert len(curr["answer_points"]) == 1
-    assert " " in curr["answer_points"][0]
-
-    # Answer Q1 -> Q2 is a 4-point 2-mark answer -> verify multi-point answers preserve 3 to 4 points
-    last_res = client.post(
-        "/api/learning/answer",
-        headers=STUDENT_A,
-        json={
-            "session_id": sess["id"],
-            "question_id": curr["id"],
-            "selected_answer": "",
-            "point_checks": [{"point_index": 0, "point_text": curr["answer_points"][0], "status": "yes"}],
-        },
-    ).json()
-    q2 = last_res["session"]["current_question"]
-    assert len(q2["answer_points"]) == 4
-
-    # Finish Q2 (mark 1 point 'no') and Q3, Q4 (mark 'no'), Q5 (all 'yes')
-    for idx in range(1, 5):
-        q = last_res["session"]["current_question"]
+    last_res = None
+    for idx in range(5):
+        q = (last_res["session"] if last_res else sess)["current_question"]
         pts = q["answer_points"]
+        assert len(pts) >= 1
         checks = [
             {
                 "point_index": i,

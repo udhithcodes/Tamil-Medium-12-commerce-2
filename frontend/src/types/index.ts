@@ -21,10 +21,18 @@ export interface ChapterSummary {
   source_pages?: string | null;
   display_order: number;
   total_questions: number;
+  verified_total_questions?: number;
   completed_questions: number;
   remaining_questions: number;
   progress_percent: number;
   breakdown: {
+    mcq: number;
+    very_short: number;
+    short: number;
+    long: number;
+    other: number;
+  };
+  verified_breakdown?: {
     mcq: number;
     very_short: number;
     short: number;

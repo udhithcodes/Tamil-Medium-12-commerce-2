@@ -21,9 +21,13 @@ def list_chapters(
         select(Chapter).where(Chapter.is_published.is_(True)).order_by(Chapter.display_order)
     ).all()
     questions = db.execute(
-        select(Question.id, Question.chapter_id, Question.question_type).where(
-            Question.is_published.is_(True)
-        )
+        select(
+            Question.id,
+            Question.chapter_id,
+            Question.question_type,
+            Question.is_verified,
+            Question.correct_answer,
+        ).where(Question.is_published.is_(True))
     ).all()
     completed_lists = db.scalars(
         select(LearningSession.completed_questions).where(LearningSession.user_id == user.id)
@@ -33,17 +37,22 @@ def list_chapters(
     for comp in completed_lists:
         completed_q_ids.update(comp or [])
 
-    q_by_ch: dict[str, list[tuple[str, str]]] = defaultdict(list)
-    for q_id, ch_id, q_type in questions:
-        q_by_ch[ch_id].append((q_id, q_type))
+    q_by_ch: dict[str, list[tuple[str, str, bool, str | None]]] = defaultdict(list)
+    for q_id, ch_id, q_type, is_ver, corr_ans in questions:
+        q_by_ch[ch_id].append((q_id, q_type, bool(is_ver), corr_ans))
 
     output = []
     for ch in chapters:
         ch_qs = q_by_ch[ch.id]
         by_type = defaultdict(int)
+        verified_by_type = defaultdict(int)
+        verified_total = 0
         completed = 0
-        for q_id, q_type in ch_qs:
+        for q_id, q_type, is_ver, corr_ans in ch_qs:
             by_type[q_type] += 1
+            if is_ver and (q_type != "mcq" or corr_ans is not None):
+                verified_by_type[q_type] += 1
+                verified_total += 1
             if q_id in completed_q_ids:
                 completed += 1
         total = len(ch_qs)
@@ -54,15 +63,23 @@ def list_chapters(
             "source_pages": ch.source_pages,
             "display_order": ch.display_order,
             "total_questions": total,
+            "verified_total_questions": verified_total,
             "completed_questions": completed,
-            "remaining_questions": max(0, total - completed),
-            "progress_percent": round((completed / total) * 100, 1) if total else 0.0,
+            "remaining_questions": max(0, verified_total - completed),
+            "progress_percent": round((completed / verified_total) * 100, 1) if verified_total else 0.0,
             "breakdown": {
                 "mcq": by_type["mcq"],
                 "very_short": by_type["very_short"],
                 "short": by_type["short"],
                 "long": by_type["long"],
                 "other": by_type["other"],
+            },
+            "verified_breakdown": {
+                "mcq": verified_by_type["mcq"],
+                "very_short": verified_by_type["very_short"],
+                "short": verified_by_type["short"],
+                "long": verified_by_type["long"],
+                "other": verified_by_type["other"],
             },
         })
 

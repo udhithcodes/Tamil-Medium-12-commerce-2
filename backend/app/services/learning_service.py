@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import json
+import random
 import re
 from typing import Any
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models.entities import Chapter, LearningAttempt, LearningSession, Question, utcnow
@@ -214,27 +215,7 @@ def start_learning_session(
     target_chapter_ids = list(dict.fromkeys([c for c in ([chapter_id] if chapter_id else []) + chapter_ids if c]))
     single_chapter_id = target_chapter_ids[0] if len(target_chapter_ids) == 1 else None
 
-    # Reuse unfinished session unless restarting or incorrect_only
-    if not restart and mode == "standard":
-        existing_q = select(LearningSession).where(
-            LearningSession.user_id == user_id,
-            LearningSession.session_status == "in_progress",
-            LearningSession.mode == "standard",
-        ).order_by(LearningSession.updated_at.desc())
-        for sess in db.scalars(existing_q).all():
-            if (sess.chapter_ids or []) == target_chapter_ids and sorted(sess.question_types or []) == sorted(question_types):
-                return serialize_session_state(db, sess)
-
-    # Mark previous matching in-progress session as abandoned on explicit restart
-    if restart:
-        prev_q = select(LearningSession).where(
-            LearningSession.user_id == user_id,
-            LearningSession.session_status == "in_progress",
-        )
-        for sess in db.scalars(prev_q).all():
-            if (sess.chapter_ids or []) == target_chapter_ids and sorted(sess.question_types or []) == sorted(question_types):
-                sess.session_status = "abandoned"
-
+    # Build eligible query up front so any reused session can also be validated
     stmt = (
         select(
             Question.id,
@@ -246,9 +227,13 @@ def start_learning_session(
         .join(Chapter, Chapter.id == Question.chapter_id)
         .where(
             Question.is_published.is_(True),
+            Question.is_verified.is_(True),
             Chapter.is_published.is_(True),
+            or_(
+                Question.question_type != "mcq",
+                Question.correct_answer.is_not(None),
+            ),
         )
-        .order_by(Chapter.display_order.asc(), Question.question_type.asc(), Question.source_page.asc(), Question.question_number.asc())
     )
     if target_chapter_ids:
         stmt = stmt.where(Question.chapter_id.in_(target_chapter_ids))
@@ -274,21 +259,36 @@ def start_learning_session(
             detail="No questions available for this selection.",
         )
 
-    # Preserve canonical section order: mcq -> very_short -> short -> long -> other
-    type_rank = {"mcq": 0, "very_short": 1, "short": 2, "long": 3, "other": 4}
-    ch_order_map = {
-        row.id: row.display_order
-        for row in db.execute(select(Chapter.id, Chapter.display_order)).all()
-    }
+    eligible_id_set = {q.id for q in questions}
 
-    def sort_key(q: Any):
-        try:
-            qnum = int(str(q.question_number).strip())
-        except ValueError:
-            qnum = 9999
-        return (ch_order_map.get(q.chapter_id, 999), type_rank.get(q.question_type, 9), qnum, q.question_number)
+    # Reuse unfinished session only if the student has already answered at least one
+    # question in it AND its question pool matches eligible verified questions.
+    # Untouched (0-attempt) or stale sessions are retired so each start gives a fresh shuffle.
+    if not restart and mode == "standard":
+        existing_q = select(LearningSession).where(
+            LearningSession.user_id == user_id,
+            LearningSession.session_status == "in_progress",
+            LearningSession.mode == "standard",
+        ).order_by(LearningSession.updated_at.desc())
+        for sess in db.scalars(existing_q).all():
+            if (sess.chapter_ids or []) == target_chapter_ids and sorted(sess.question_types or []) == sorted(question_types):
+                order_ids = list(sess.question_order or [])
+                if (sess.total_attempts or 0) > 0 and set(order_ids) == eligible_id_set:
+                    return serialize_session_state(db, sess)
+                sess.session_status = "abandoned"
 
-    questions.sort(key=sort_key)
+    # Mark previous matching in-progress session as abandoned on explicit restart
+    if restart:
+        prev_q = select(LearningSession).where(
+            LearningSession.user_id == user_id,
+            LearningSession.session_status == "in_progress",
+        )
+        for sess in db.scalars(prev_q).all():
+            if (sess.chapter_ids or []) == target_chapter_ids and sorted(sess.question_types or []) == sorted(question_types):
+                sess.session_status = "abandoned"
+
+    # Randomize question order across all categories (1M, 2M, 3M, 5M, and mixed) every fresh start
+    random.shuffle(questions)
     q_order = [q.id for q in questions]
     batch_1 = _get_batch_ids(q_order, 1)
 
@@ -646,7 +646,15 @@ def get_learning_session_result(db: Session, user_id: str, session_id: str) -> d
     for ch in chapters:
         ch_q_ids = set(
             db.scalars(
-                select(Question.id).where(Question.chapter_id == ch.id, Question.is_published.is_(True))
+                select(Question.id).where(
+                    Question.chapter_id == ch.id,
+                    Question.is_published.is_(True),
+                    Question.is_verified.is_(True),
+                    or_(
+                        Question.question_type != "mcq",
+                        Question.correct_answer.is_not(None),
+                    ),
+                )
             ).all()
         )
         if ch_q_ids and ch_q_ids.issubset(all_completed_by_user):
