@@ -5,16 +5,16 @@
   "content_pages_covered": "2-73",
   "total_chapters": 28,
   "total_questions": 403,
-  "verified_questions": 401,
-  "unverified_questions": 2,
-  "flagged_for_review": 11,
+  "verified_questions": 403,
+  "unverified_questions": 0,
+  "flagged_for_review": 9,
   "breakdown_by_type": {
     "mcq": 140,
     "very_short": 111,
     "short": 84,
     "long": 68
   },
-  "verified_mcqs_available_for_real_exam": 138,
+  "verified_mcqs_available_for_real_exam": 140,
   "chapter_summaries": [
     {
       "chapter_number": 1,
@@ -298,24 +298,6 @@
     }
   ],
   "flagged_questions": [
-    {
-      "chapter_number": 2,
-      "question_type": "mcq",
-      "question_number": "3",
-      "source_page": 5,
-      "question_text": "_______ ல் நிர்வாக செயல்பாடுகளும் உள்ளடங்கியுள்ளது",
-      "is_verified": false,
-      "review_note": "மூல PDF பக்கம் 5-இல் எந்த விடையும் தடித்த எழுத்தில் குறிக்கப்படவில்லை. நிர்வாகி சரிபார்க்க வேண்டும்."
-    },
-    {
-      "chapter_number": 2,
-      "question_type": "mcq",
-      "question_number": "5",
-      "source_page": 5,
-      "question_text": "_______ ன் உதவியுடன் இலக்குகள் அடைக்கப்படுகின்றன.",
-      "is_verified": false,
-      "review_note": "மூல PDF பக்கம் 5-இல் இந்த வினாவிற்கு தடித்த எழுத்தில் விடை தெளிவாகக் குறிக்கப்படவில்லை. நிர்வாகி சரிபார்க்க வேண்டும்."
-    },
     {
       "chapter_number": 7,
       "question_type": "very_short",

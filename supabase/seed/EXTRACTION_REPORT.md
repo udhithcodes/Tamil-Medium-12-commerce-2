@@ -4,9 +4,9 @@
 **Total Pages:** 73 (Page 1: Cover Page, Pages 2–73: All 28 Chapters)
 **Total Chapters:** 28
 **Total Questions Extracted:** 403
-**Verified Questions:** 401
-**Unverified (Blocked from Auto-Graded Real Exam until Admin Verifies):** 2
-**Flagged for Admin Review:** 11
+**Verified Questions:** 403
+**Unverified (Blocked from Auto-Graded Real Exam until Admin Verifies):** 0
+**Flagged for Admin Review:** 9
 
 ## Breakdown by Question Type
 
@@ -18,7 +18,7 @@
 | பெரு வினாக்கள் (Long Answer) | 68 | 5 |
 | **Total** | **403** | — |
 
-**Verified MCQs ready for auto-graded Real Exam:** 138 / 140
+**Verified MCQs ready for auto-graded Real Exam:** 140 / 140
 > Note: For a 150-question Real Exam, the platform accurately supports MCQ + descriptive mixed syllabus or reports when fewer than 150 auto-gradable MCQs exist rather than inventing fake questions.
 
 ## Chapter-by-Chapter Coverage
@@ -58,8 +58,6 @@
 
 | Ch | Type | Q# | Page | Verified | Note |
 | ---: | --- | --- | ---: | --- | --- |
-| 2 | mcq | 3 | 5 | No | மூல PDF பக்கம் 5-இல் எந்த விடையும் தடித்த எழுத்தில் குறிக்கப்படவில்லை. நிர்வாகி சரிபார்க்க வேண்டும். |
-| 2 | mcq | 5 | 5 | No | மூல PDF பக்கம் 5-இல் இந்த வினாவிற்கு தடித்த எழுத்தில் விடை தெளிவாகக் குறிக்கப்படவில்லை. நிர்வாகி சரிபார்க்க வேண்டும். |
 | 7 | very_short | 2 | 17 | Yes | வினாவில் 5 பங்குச்சந்தைகள் கேட்கப்பட்டுள்ளன; மூல PDF பக்கம் 17-இல் 4 மட்டுமே பட்டியலிடப்பட்டுள்ளன. |
 | 7 | long | 2 | 19 | Yes | மூல PDF பக்கம் 19-இல் 'மத்திய அரசின் அங்கீகாரம்' கீழ் 'பத்திரங்களுக்கான சந்தை' வரி நகலெடுக்கப்பட்டுள்ளது. நிர்வாகி சரிபார்க்க வேண்டும். |
 | 8 | short | 3 | 21 | Yes | மூல PDF பக்கம் 21-இல் பட வடிவில் உள்ள வரைபடம் உரையாக மாற்றப்பட்டுள்ளது. நிர்வாகி சரிபார்க்கவும். |

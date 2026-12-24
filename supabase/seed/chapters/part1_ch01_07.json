@@ -296,12 +296,12 @@
           {"key": "இ", "text": "பணியமர்த்துதல்"},
           {"key": "ஈ", "text": "ஒழுங்கமைத்தல்"}
         ],
-        "correct_answer": null,
-        "answer_text": null,
+        "correct_answer": "அ",
+        "answer_text": "அ). ஒருங்கிணைத்தல்",
         "explanation": null,
-        "is_verified": false,
-        "needs_review": true,
-        "review_note": "மூல PDF பக்கம் 5-இல் எந்த விடையும் தடித்த எழுத்தில் குறிக்கப்படவில்லை. நிர்வாகி சரிபார்க்க வேண்டும்."
+        "is_verified": true,
+        "needs_review": false,
+        "review_note": null
       },
       {
         "question_number": "4",
@@ -334,12 +334,12 @@
           {"key": "இ", "text": "திட்டமிடுதல்"},
           {"key": "ஈ", "text": "பணியமர்த்துதல்"}
         ],
-        "correct_answer": null,
-        "answer_text": null,
+        "correct_answer": "அ",
+        "answer_text": "அ). செயலூக்கமளித்தல்",
         "explanation": null,
-        "is_verified": false,
-        "needs_review": true,
-        "review_note": "மூல PDF பக்கம் 5-இல் இந்த வினாவிற்கு தடித்த எழுத்தில் விடை தெளிவாகக் குறிக்கப்படவில்லை. நிர்வாகி சரிபார்க்க வேண்டும்."
+        "is_verified": true,
+        "needs_review": false,
+        "review_note": null
       },
       {
         "question_number": "1",

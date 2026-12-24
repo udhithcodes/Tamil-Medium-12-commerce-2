@@ -5,7 +5,7 @@ Comprehensive end-to-end automated verification suite covering:
   - Learning session resume persistence
   - Descriptive question reveal & self-assessment (no auto-fail)
   - Real Exam balanced backend randomization & zero duplicates
-  - Real Exam insufficient-question error handling (150 MCQ vs 138 available)
+  - Real Exam insufficient-question error handling (150 MCQ vs 140 available)
   - Real Exam strict answer-key hiding while in progress
   - Real Exam immediate auto-save, offline batch autosave, and resume
   - Server-side countdown expiry auto-grading
@@ -200,8 +200,8 @@ def test_five_question_retry_system_and_batch_locking():
 
 def test_real_exam_availability_and_insufficient_error():
     av = client.get("/api/exams/availability", headers=STUDENT_A).json()
-    assert av["mcq_only_count"] == 138
-    assert av["total_mixed_count"] == 401
+    assert av["mcq_only_count"] == 140
+    assert av["total_mixed_count"] == 403
     assert av["can_start_100_mcq"] is True
     assert av["can_start_150_mcq"] is False
     assert av["can_start_150_mixed"] is True
@@ -308,11 +308,11 @@ def test_real_exam_server_side_expiry_and_mixed_descriptive():
 
 def test_learning_exam_verified_counts_and_randomization():
     expected_counts = {
-        ("mcq",): 138,
+        ("mcq",): 140,
         ("very_short",): 111,
         ("short",): 84,
         ("long",): 68,
-        ("mcq", "very_short", "short", "long"): 401,
+        ("mcq", "very_short", "short", "long"): 403,
     }
     for q_types, expected_total in expected_counts.items():
         s1 = client.post(
@@ -341,7 +341,7 @@ def test_learning_exam_verified_counts_and_randomization():
             assert o1 != o2
 
             if q_types == ("mcq",):
-                # Ensure all 138 MCQs are verified and have a non-null answer key
+                # Ensure all 140 MCQs are verified and have a non-null answer key
                 qs = db.query(Question).filter(Question.id.in_(o1)).all()
                 assert all(q.is_verified and q.correct_answer for q in qs)
 
@@ -351,27 +351,38 @@ def test_admin_rbac_and_verification_workflow():
     assert client.get("/api/admin/overview", headers=STUDENT_A).status_code == 403
     assert client.get("/api/admin/questions", headers=STUDENT_A).status_code == 403
 
-    # Admin can view extraction report & flagged items
+    # Admin can view extraction report & verify workflow
     rep = client.get("/api/admin/extraction-report", headers=ADMIN)
     assert rep.status_code == 200
     assert rep.json()["total_questions"] == 403
+    assert rep.json()["verified_questions"] == 403
 
     unverified = client.get("/api/admin/questions?is_verified=false", headers=ADMIN).json()
-    assert unverified["total"] == 2
+    assert unverified["total"] == 0
 
-    # Admin verifies one unverified MCQ
-    target_q = unverified["questions"][0]
+    # Admin can temporarily unverify an MCQ and re-verify it, reflected immediately in availability
+    mcqs = client.get("/api/admin/questions?question_type=mcq&page_size=5", headers=ADMIN).json()
+    target_q = mcqs["questions"][0]
+    unver = client.put(
+        f"/api/admin/questions/{target_q['id']}",
+        headers=ADMIN,
+        json={"is_verified": False},
+    )
+    assert unver.status_code == 200
+    assert unver.json()["is_verified"] is False
+    assert client.get("/api/exams/availability", headers=STUDENT_A).json()["mcq_only_count"] == 139
+
     ver = client.post(
         f"/api/admin/questions/{target_q['id']}/verify",
         headers=ADMIN,
-        json={"is_verified": True, "needs_review": False, "correct_answer": "ஈ"},
+        json={"is_verified": True, "needs_review": False, "correct_answer": target_q["correct_answer"]},
     )
     assert ver.status_code == 200
     assert ver.json()["is_verified"] is True
 
-    # Student sees newly verified count in availability
+    # Student sees full 140 verified MCQs restored in availability
     av = client.get("/api/exams/availability", headers=STUDENT_A).json()
-    assert av["mcq_only_count"] == 139
+    assert av["mcq_only_count"] == 140
 
 
 def test_overlapping_version_answers_and_final_submit_items_are_never_dropped():
