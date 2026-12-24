@@ -396,15 +396,29 @@ def test_two_and_three_mark_point_checklist_and_batch_summary():
     sess = start.json()
     assert len(sess["batch_question_ids"]) == 5
 
-    # Ensure answer_points are present cleanly for 2M & 3M questions (3 to 4 points for normal-sized answers)
+    # 1-line / paragraph 2-mark answer (Q1) must stay 1 unbroken line without fragmenting words
     curr = sess["current_question"]
-    assert curr["question_type"] in ("very_short", "short")
-    assert 3 <= len(curr["answer_points"]) <= 4
+    assert curr["question_type"] == "very_short"
+    assert len(curr["answer_points"]) == 1
+    assert " " in curr["answer_points"][0]
 
-    # Check all 5 questions: Q1, Q3, Q5 all 'yes'; Q2 and Q4 get at least one 'no'
-    last_res = None
-    for idx in range(5):
-        q = (last_res["session"] if last_res else sess)["current_question"]
+    # Answer Q1 -> Q2 is a 4-point 2-mark answer -> verify multi-point answers preserve 3 to 4 points
+    last_res = client.post(
+        "/api/learning/answer",
+        headers=STUDENT_A,
+        json={
+            "session_id": sess["id"],
+            "question_id": curr["id"],
+            "selected_answer": "",
+            "point_checks": [{"point_index": 0, "point_text": curr["answer_points"][0], "status": "yes"}],
+        },
+    ).json()
+    q2 = last_res["session"]["current_question"]
+    assert len(q2["answer_points"]) == 4
+
+    # Finish Q2 (mark 1 point 'no') and Q3, Q4 (mark 'no'), Q5 (all 'yes')
+    for idx in range(1, 5):
+        q = last_res["session"]["current_question"]
         pts = q["answer_points"]
         checks = [
             {

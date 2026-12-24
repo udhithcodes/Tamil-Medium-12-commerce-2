@@ -24,34 +24,13 @@ def _total_batches(question_order: list[str]) -> int:
     return (len(question_order) + BATCH_SIZE - 1) // BATCH_SIZE
 
 
-def _split_text_by_words(text: str, target_parts: int) -> list[str]:
-    words = text.split()
-    if target_parts <= 1 or len(words) < target_parts:
-        return [text]
-    if target_parts == 2 and len(words) < 4:
-        return [text]
-    if target_parts >= 3 and len(words) < 6:
-        target_parts = 2 if len(words) >= 4 else 1
-    if target_parts == 1:
-        return [text]
-
-    n = len(words)
-    base, rem = divmod(n, target_parts)
-    parts: list[str] = []
-    idx = 0
-    for i in range(target_parts):
-        size = base + (1 if i < rem else 0)
-        chunk = " ".join(words[idx : idx + size]).strip()
-        if chunk:
-            parts.append(chunk)
-        idx += size
-    return parts
-
-
 def split_answer_into_points(answer_text: str | None, question_type: str) -> list[str]:
     """
-    Breaks 2-mark (`very_short`) and 3-mark (`short`) textbook answers into
-    3 to 4 clean checkable points based on answer size, preserving original Tamil text.
+    Formats 2-mark (`very_short`) and 3-mark (`short`) textbook answers for oral checking:
+    - If the answer is 1 line, 2 lines, or a paragraph (not a multi-point list), preserves the
+      original line(s) intact without slicing them into fragments.
+    - If the answer has bullet/list points (3+ items or comparison table), returns 3 to 4
+      checkable points based on answer size.
     """
     if not answer_text or not answer_text.strip():
         return []
@@ -120,47 +99,30 @@ def split_answer_into_points(answer_text: str | None, question_type: str) -> lis
     if not cleaned_lines:
         return [raw]
 
-    total_chars = sum(len(x) for x in cleaned_lines)
-    total_words = sum(len(x.split()) for x in cleaned_lines)
-    desired = 4 if (question_type == "short" and total_chars >= 110) or total_chars >= 160 else 3
-
-    if len(cleaned_lines) in (3, 4):
+    # Single-line, two-line, or paragraph answers: keep exact intact lines (never chop sentences)
+    if len(cleaned_lines) <= 2:
         return cleaned_lines
 
-    if len(cleaned_lines) > 4:
-        k = 4
-        n = len(cleaned_lines)
-        base, rem = divmod(n, k)
-        chunks: list[str] = []
-        idx = 0
-        for i in range(k):
-            sz = base + (1 if i < rem else 0)
-            grp = cleaned_lines[idx : idx + sz]
-            if len(grp) > 1 and ":" in grp[0]:
-                pref = grp[0].split(":", 1)[0] + ": "
-                if all(g.startswith(pref) for g in grp):
-                    grp = [grp[0]] + [g[len(pref) :] for g in grp[1:]]
-            chunks.append("\n".join(grp))
-            idx += sz
-        return chunks
-
-    if len(cleaned_lines) == 2:
-        p1, p2 = cleaned_lines
-        if total_words < 6:
-            return cleaned_lines
-        if desired == 4 and len(p1.split()) >= 5 and len(p2.split()) >= 5:
-            return _split_text_by_words(p1, 2) + _split_text_by_words(p2, 2)
-        if len(p1) >= len(p2) and len(p1.split()) >= 4:
-            return _split_text_by_words(p1, 2) + [p2]
-        if len(p2.split()) >= 4:
-            return [p1] + _split_text_by_words(p2, 2)
+    # Multi-point answers with 3 or 4 natural points: return directly
+    if len(cleaned_lines) <= 4:
         return cleaned_lines
 
-    single = cleaned_lines[0]
-    comma_parts = [c.strip() for c in re.split(r"\s*[,;]\s+", single) if c.strip()]
-    if 3 <= len(comma_parts) <= 4 and total_words >= 6:
-        return comma_parts
-    return _split_text_by_words(single, desired)
+    # Multi-point answers with 5+ items: group consecutively into 4 checkable points
+    k = 4
+    n = len(cleaned_lines)
+    base, rem = divmod(n, k)
+    chunks: list[str] = []
+    idx = 0
+    for i in range(k):
+        sz = base + (1 if i < rem else 0)
+        grp = cleaned_lines[idx : idx + sz]
+        if len(grp) > 1 and ":" in grp[0]:
+            pref = grp[0].split(":", 1)[0] + ": "
+            if all(g.startswith(pref) for g in grp):
+                grp = [grp[0]] + [g[len(pref) :] for g in grp[1:]]
+        chunks.append("\n".join(grp))
+        idx += sz
+    return chunks
 
 
 def serialize_learning_question(q: Question, ch: Chapter | None) -> dict[str, Any]:

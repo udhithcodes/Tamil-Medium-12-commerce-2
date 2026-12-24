@@ -598,16 +598,20 @@ export const LearningSessionPage: React.FC = () => {
           </div>
         )}
 
-        {/* 2-Mark & 3-Mark Point-by-Point Yes/No Verification Checklist (No Writing Box) */}
+        {/* 2-Mark & 3-Mark Point/Line-by-Line Yes/No Verification Checklist (No Writing Box) */}
         {isPointChecklist && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 bg-navy-50/70 border border-navy-100 rounded-xl px-3.5 py-2.5">
               <div>
                 <div className="text-xs sm:text-sm font-bold text-navy-900">
-                  Answer Points ({answerPoints.length} Points)
+                  {answerPoints.length <= 2
+                    ? `Answer ${answerPoints.length === 1 ? 'Line (1 Line)' : 'Lines (2 Lines)'}`
+                    : `Answer Points (${answerPoints.length} Points)`}
                 </div>
                 <div className="text-[11px] text-slate-600">
-                  Check each point as your friend answers — tick <strong>Yes</strong> if said correctly or <strong>No</strong> if missed.
+                  {answerPoints.length <= 2
+                    ? 'Check line-by-line as your friend answers — tick Yes if said correctly or No if missed.'
+                    : 'Check each point as your friend answers — tick Yes if said correctly or No if missed.'}
                 </div>
               </div>
               <div className="flex items-center gap-2 text-xs font-bold tabular-nums">
@@ -690,8 +694,10 @@ export const LearningSessionPage: React.FC = () => {
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   {remainingPointsToTick > 0
-                    ? `Tick Yes or No for All Points (${remainingPointsToTick} Left)`
-                    : `Save Point Check (${yesTickCount} Yes, ${noTickCount} No)`}
+                    ? answerPoints.length === 1
+                      ? 'Tick Yes or No to Save'
+                      : `Tick Yes or No for All ${answerPoints.length <= 2 ? 'Lines' : 'Points'} (${remainingPointsToTick} Left)`
+                    : `Save Check (${yesTickCount} Yes, ${noTickCount} No)`}
                 </button>
               )}
 
