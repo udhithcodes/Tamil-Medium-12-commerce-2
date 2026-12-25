@@ -38,16 +38,41 @@ def _norm_answer_token(val: str) -> str:
     return re.sub(r"\s+", " ", val.strip())
 
 
-def _first_tamil_cluster(text: str) -> str:
-    s = text.strip()
-    if not s:
+_TAMIL_COMBINING_MARKS = frozenset(
+    "\u0b82\u0bbe\u0bbf\u0bc0\u0bc1\u0bc2\u0bc6\u0bc7\u0bc8\u0bca\u0bcb\u0bcc\u0bcd\u0bd7"
+)
+
+
+def _tamil_clusters(word: str) -> list[str]:
+    clusters: list[str] = []
+    for ch in word:
+        if clusters and ch in _TAMIL_COMBINING_MARKS:
+            clusters[-1] += ch
+        else:
+            clusters.append(ch)
+    return clusters
+
+
+def _mask_tamil_word(word: str) -> str:
+    cl = _tamil_clusters(word)
+    n = len(cl)
+    if n <= 2:
+        return cl[0] + "___"
+    if n <= 4:
+        return "".join(cl[:2]) + "___"
+    head = max(2, n // 2)
+    return "".join(cl[:head]) + "___" + cl[-1]
+
+
+def _mask_clue_phrase(ans: str) -> str:
+    words = ans.split()
+    if not words:
         return ""
-    out = [s[0]]
-    i = 1
-    while i < len(s) and ("\u0b82" <= s[i] <= "\u0bcd" or s[i] == "\u0bd7"):
-        out.append(s[i])
-        i += 1
-    return "".join(out)
+    if len(words) == 1:
+        return _mask_tamil_word(words[0])
+    if len(words) == 2:
+        return f"{words[0]} {_mask_tamil_word(words[1])}"
+    return f"{words[0]} ___ {words[-1]}"
 
 
 def _build_interactive_hints(
@@ -55,42 +80,40 @@ def _build_interactive_hints(
     ch: Chapter | None,
     interactive_spec: dict[str, Any],
 ) -> dict[str, Any]:
-    """Builds non-spoilery Tamil & structural clues from verified textbook data."""
+    """Builds easy-to-read Tamil context and partial word clues so students can spot the answer."""
     expected: list[str] = interactive_spec["expected_answers"]
-    ch_label = f"Chapter {ch.chapter_number} ({ch.tamil_title})" if ch else "Selected Chapter"
-    page_note = f" • PDF Page {q.source_page}" if q.source_page else ""
+    ch_label = f"Chapter {ch.chapter_number} – {ch.tamil_title}" if ch else "Selected Chapter"
+    page_note = f", Page {q.source_page}" if q.source_page else ""
 
     clues: list[str] = []
     if interactive_spec["evaluation_mode"] == "unordered":
         summary = (
-            f"{ch_label}{page_note} — Pick all {len(expected)} points that answer this question "
-            f"(any order works)."
+            f"Match these {len(expected)} points with the option boxes below "
+            f"({ch_label}{page_note}):"
         )
-        # Keep clue order alphabetical so it does not imply blank ordering
         for item in sorted(expected):
-            syl = _first_tamil_cluster(item)
-            wc = len(item.split())
-            prefix_clue = f'starts with "{syl}..."' if syl and len(item) > len(syl) + 1 else "check textbook phrase"
-            if wc > 1:
-                clues.append(f"Point ({wc} words): {prefix_clue}")
-            else:
-                clues.append(f"Key term ({len(item)} chars): {prefix_clue}")
+            clues.append(_mask_clue_phrase(item))
     else:
         summary = (
-            f"{ch_label}{page_note} — Use the surrounding sentence context and clues below "
-            f"to fill each blank in order."
+            f"Use each sentence clue to place the matching option in order "
+            f"({ch_label}{page_note}):"
         )
+        segs = interactive_spec["segments"]
         for idx, ans in enumerate(expected):
-            syl = _first_tamil_cluster(ans)
-            if syl and len(ans) > len(syl) + 1:
-                clues.append(f'Blank #{idx + 1}: starts with "{syl}..." ({len(ans)} chars)')
-            else:
-                clues.append(f"Blank #{idx + 1}: {len(ans)} characters")
-
-    if q.explanation:
-        exp_text = q.explanation.strip()
-        if exp_text and not any(ans in exp_text for ans in expected):
-            clues.append(f"Concept clue: {exp_text}")
+            pos = next((s_idx for s_idx, s in enumerate(segs) if s.get("blank_index") == idx), -1)
+            before = (
+                " ".join(segs[pos - 1].get("content", "").split()[-2:])
+                if pos > 0 and segs[pos - 1].get("type") == "text"
+                else ""
+            )
+            after = (
+                " ".join(segs[pos + 1].get("content", "").split()[:2])
+                if pos != -1 and pos + 1 < len(segs) and segs[pos + 1].get("type") == "text"
+                else ""
+            )
+            lead = f"... {before} " if before else ""
+            tail = f" {after} ..." if after else ""
+            clues.append(f"Blank #{idx + 1}: {lead}[ {_mask_tamil_word(ans)} ]{tail}".strip())
 
     return {"summary": summary, "clues": clues}
 
