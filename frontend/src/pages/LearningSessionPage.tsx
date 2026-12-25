@@ -17,6 +17,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { apiRequest } from '../services/api';
+import { LearningMatchActivity } from '../components/LearningMatchActivity';
 import { RichAnswerText } from '../components/RichAnswerText';
 import type {
   Interactive2MChipOption,
@@ -621,6 +622,32 @@ export const LearningSessionPage: React.FC = () => {
           </button>
         </div>
 
+        <div className="text-center">
+          <Link to="/dashboard" className="text-xs text-espresso-secondary hover:text-espresso underline">
+            Return to Dashboard (progress is saved automatically)
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (session.pending_batch_match && !feedback) {
+    return (
+      <div className="space-y-5">
+        <LearningMatchActivity
+          sessionId={session.id}
+          chapterTitle={session.chapter_title}
+          sessionVersion={session.version}
+          pendingMatch={session.pending_batch_match}
+          onAdvanceSession={(nextSess, completed) => {
+            resetQuestionInputs();
+            if (completed) {
+              navigate(`/learning/results/${nextSess.id}`);
+              return;
+            }
+            setSession(nextSess);
+          }}
+        />
         <div className="text-center">
           <Link to="/dashboard" className="text-xs text-espresso-secondary hover:text-espresso underline">
             Return to Dashboard (progress is saved automatically)
@@ -1458,8 +1485,12 @@ export const LearningSessionPage: React.FC = () => {
                 )}
                 {feedback.batch_completed && (
                   <p className="text-xs text-emerald-800 font-bold mt-1">
-                    Batch {feedback.batch_completed} completed!
-                    {feedback.batch_unlocked_next && ` Batch ${feedback.session.current_batch} is now unlocked!`}
+                    Batch {feedback.batch_completed} answers complete!
+                    {feedback.session.pending_batch_match
+                      ? ' Complete the Match the Correct Answer activity next to proceed.'
+                      : feedback.batch_unlocked_next
+                        ? ` Batch ${feedback.session.current_batch} is now unlocked!`
+                        : ''}
                   </p>
                 )}
               </div>
@@ -1571,9 +1602,11 @@ export const LearningSessionPage: React.FC = () => {
                   ? `View Round ${feedback.round_summary.round_number} Summary (${feedback.round_summary.total_in_round} Questions)`
                   : feedback.batch_summary
                     ? `View Batch ${feedback.batch_summary.batch_number} Summary (${feedback.batch_summary.total_questions} Questions)`
-                    : feedback.session_completed
-                      ? 'View Results'
-                      : 'Next Question'}
+                    : feedback.session.pending_batch_match
+                      ? `Start Match the Correct Answer (Batch ${feedback.session.pending_batch_match.batch_number})`
+                      : feedback.session_completed
+                        ? 'View Results'
+                        : 'Next Question'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

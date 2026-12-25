@@ -39,6 +39,26 @@ class LearningAnswerRequest(BaseModel):
     expected_version: int | None = None
 
 
+class LearningMatchAttemptRequest(BaseModel):
+    session_id: str
+    batch_number: int = Field(..., ge=1)
+    question_id: str
+    answer_key: str
+    expected_version: int | None = None
+
+
+class LearningMatchPair(BaseModel):
+    question_id: str
+    answer_key: str
+
+
+class LearningMatchRequest(BaseModel):
+    session_id: str
+    batch_number: int = Field(..., ge=1)
+    pairs: list[LearningMatchPair]
+    expected_version: int | None = None
+
+
 class LearningRetryRequest(BaseModel):
     session_id: str | None = None
     chapter_id: str | None = None

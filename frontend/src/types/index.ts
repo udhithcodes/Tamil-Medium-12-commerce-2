@@ -184,6 +184,74 @@ export interface LearningRoundSummary {
   session_completed: boolean;
 }
 
+export interface LearningMatchQuestionItem {
+  question_id: string;
+  order_in_batch: number;
+  chapter_number: number | null;
+  question_number: string;
+  question_type: QuestionType;
+  marks: number;
+  question_text: string;
+  is_matched?: boolean;
+  matched_answer_key?: string | null;
+}
+
+export interface LearningMatchAnswerItem {
+  answer_key: string;
+  label: string;
+  answer_text: string;
+  is_matched?: boolean;
+}
+
+export interface LearningPendingBatchMatch {
+  batch_number: number;
+  round_number?: number;
+  total_pairs: number;
+  matched_count?: number;
+  matched_qids?: string[];
+  matched_answer_keys?: string[];
+  wrong_qids?: string[];
+  wrong_attempts_count?: number;
+  total_match_attempts?: number;
+  match_attempts: number;
+  questions: LearningMatchQuestionItem[];
+  shuffled_answers: LearningMatchAnswerItem[];
+}
+
+export interface LearningMatchAttemptResult {
+  is_correct: boolean;
+  question_id: string;
+  answer_key: string;
+  completed_round_number: number;
+  wrong_attempts_count: number;
+  total_match_attempts: number;
+  round_completed: boolean;
+  round_has_errors: boolean;
+  retry_round_started: boolean;
+  retry_question_count: number;
+  batch_unlocked_next: boolean;
+  session_completed: boolean;
+  session: LearningSessionState;
+}
+
+export interface LearningMatchPairResult {
+  question_id: string;
+  answer_key: string;
+  is_correct: boolean;
+}
+
+export interface LearningMatchValidationResult {
+  all_correct: boolean;
+  batch_number: number;
+  correct_count: number;
+  total_pairs: number;
+  match_attempts: number;
+  pair_results: LearningMatchPairResult[];
+  batch_unlocked_next: boolean;
+  session_completed: boolean;
+  session: LearningSessionState;
+}
+
 export interface LearningSessionState {
   id: string;
   user_id: string;
@@ -202,6 +270,7 @@ export interface LearningSessionState {
   batch_question_ids: string[];
   batch_completed_ids: string[];
   in_retry_phase: boolean;
+  pending_batch_match?: LearningPendingBatchMatch | null;
   round_number?: number;
   round_total_questions?: number;
   round_answered_count?: number;

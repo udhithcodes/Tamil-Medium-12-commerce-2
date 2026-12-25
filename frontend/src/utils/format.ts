@@ -23,6 +23,13 @@ export function clearLearningSessionDrafts(sessionIds: string[]): void {
   for (const id of sessionIds) {
     try {
       localStorage.removeItem(`tn_learning_draft_${id}`);
+      const matchPrefix = `tn_learning_match_${id}_b`;
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(matchPrefix)) {
+          localStorage.removeItem(key);
+        }
+      }
     } catch {
       // ignore storage access errors
     }

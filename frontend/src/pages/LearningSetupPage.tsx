@@ -226,6 +226,11 @@ export const LearningSetupPage: React.FC = () => {
                       <>
                         Batch {s.current_batch}/{s.total_batches} • Completed: {s.completed_count}/
                         {s.total_questions} ({s.progress_percent}%)
+                        {s.pending_batch_match && (
+                          <span className="ml-2 text-espresso font-semibold">
+                            • Match Activity Pending (Batch {s.pending_batch_match.batch_number})
+                          </span>
+                        )}
                         {s.retry_queue.length > 0 && (
                           <span className="ml-2 text-red-600 font-semibold">
                             • Retry Queue: {s.retry_queue.length}
@@ -361,7 +366,7 @@ export const LearningSetupPage: React.FC = () => {
               </label>
               <p className="text-xs text-slate-500 mt-0.5">
                 {interactiveTypes.length > 0
-                  ? `${getInteractiveBadgeLabel(interactiveTypes)} selected — read each answer 3 times, then complete click-to-place blanks.`
+                  ? `${getInteractiveBadgeLabel(interactiveTypes)} selected — read 3x, fill blanks, fix mistakes, then match & strike out per batch.`
                   : selectedTypes.length === 0
                     ? 'Select one or more categories manually to start.'
                     : `${selectedTypes.length} ${selectedTypes.length === 1 ? 'category' : 'categories'} selected`}
@@ -449,13 +454,13 @@ export const LearningSetupPage: React.FC = () => {
                           qt: 'very_short' as const,
                           title: 'Interactive 2-Marks',
                           marksLabel: '2 marks each',
-                          desc: 'Read complete answer 3 times, then fill-in-the-blanks for 2-mark questions.',
+                          desc: 'Read 3x, fill blanks, fix mistakes & match-to-strike-out per batch.',
                         },
                         {
                           qt: 'short' as const,
                           title: 'Interactive 3-Marks',
                           marksLabel: '3 marks each',
-                          desc: 'Read complete answer 3 times, then fill-in-the-blanks for 3-mark questions.',
+                          desc: 'Read 3x, fill blanks, fix mistakes & match-to-strike-out per batch.',
                         },
                       ] as const
                     ).map((item) => {

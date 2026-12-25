@@ -7,7 +7,13 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 from app.database.session import get_db
 from app.models.entities import Chapter, LearningAttempt, LearningSession, Profile, Question
-from app.schemas.dto import LearningAnswerRequest, LearningRetryRequest, LearningStartRequest
+from app.schemas.dto import (
+    LearningAnswerRequest,
+    LearningMatchAttemptRequest,
+    LearningMatchRequest,
+    LearningRetryRequest,
+    LearningStartRequest,
+)
 from app.services.learning_service import (
     acknowledge_mcq_round_summary,
     clear_unfinished_learning_sessions,
@@ -16,6 +22,8 @@ from app.services.learning_service import (
     serialize_session_state,
     start_learning_session,
     submit_learning_answer,
+    submit_learning_batch_match,
+    submit_learning_match_attempt,
 )
 
 router = APIRouter(prefix="/api/learning", tags=["learning"])
@@ -113,6 +121,39 @@ def api_submit_learning_answer(
         self_assessed_correct=body.self_assessed_correct,
         point_checks=body.point_checks,
         interactive_answers=body.interactive_answers,
+        expected_version=body.expected_version,
+    )
+
+
+@router.post("/match")
+def api_submit_learning_batch_match(
+    body: LearningMatchRequest,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return submit_learning_batch_match(
+        db=db,
+        user_id=user.id,
+        session_id=body.session_id,
+        batch_number=body.batch_number,
+        pairs=body.pairs,
+        expected_version=body.expected_version,
+    )
+
+
+@router.post("/match/attempt")
+def api_submit_learning_match_attempt(
+    body: LearningMatchAttemptRequest,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return submit_learning_match_attempt(
+        db=db,
+        user_id=user.id,
+        session_id=body.session_id,
+        batch_number=body.batch_number,
+        question_id=body.question_id,
+        answer_key=body.answer_key,
         expected_version=body.expected_version,
     )
 

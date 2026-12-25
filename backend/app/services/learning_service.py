@@ -12,11 +12,12 @@ from sqlalchemy.orm import Session
 
 from app.database.schema_sync import ensure_postgres_mode_constraints
 from app.models.entities import Chapter, LearningAttempt, LearningSession, Question, utcnow
-from app.schemas.dto import LearningPointCheck
+from app.schemas.dto import LearningMatchPair, LearningPointCheck
 
 BATCH_SIZE = 5
 VALID_SHUFFLE_MODES = ("original", "mix_questions", "mix_options", "mix_both")
 _TAMIL_DISPLAY_KEYS = ["அ", "ஆ", "இ", "ஈ", "உ", "ஊ"]
+_MATCH_ANSWER_LABELS = ("A", "B", "C", "D", "E")
 _TAMIL_STOPWORDS = {
     "ஒரு", "மற்றும்", "என்பது", "ஆகும்", "எனப்படும்", "எனப்படுவர்", "எனலாம்", "என்று",
     "குறிக்கிறது", "குறிக்கும்", "உள்ள", "உடைய", "போன்ற", "அல்லது", "இதன்", "இவை",
@@ -596,6 +597,113 @@ def build_learning_session_summary(db: Session, session: LearningSession) -> dic
     }
 
 
+def _create_pending_batch_match(
+    batch_number: int,
+    round_q_ids: list[str],
+    batch_ids: list[str] | None = None,
+    round_number: int = 1,
+) -> dict[str, Any]:
+    """Generate a freshly shuffled matching challenge for the given batch/retry subset."""
+    shuffled_ids = list(round_q_ids)
+    # Ensure at least 2 shuffled answer choices when retrying a single missed question from a multi-question batch
+    if len(round_q_ids) == 1 and batch_ids and len(batch_ids) > 1:
+        decoys = [qid for qid in batch_ids if qid not in round_q_ids]
+        random.shuffle(decoys)
+        shuffled_ids.extend(decoys[:2])
+
+    if len(shuffled_ids) > 1:
+        for _ in range(12):
+            random.shuffle(shuffled_ids)
+            if shuffled_ids[: len(round_q_ids)] != round_q_ids:
+                break
+
+    return {
+        "batch_number": batch_number,
+        "round_number": round_number,
+        "question_ids": list(round_q_ids),
+        "matched_qids": [],
+        "matched_pairs": {},
+        "wrong_qids": [],
+        "wrong_attempts_count": 0,
+        "total_match_attempts": 0,
+        "options": [
+            {"answer_key": f"M{idx}", "source_question_id": qid}
+            for idx, qid in enumerate(shuffled_ids)
+        ],
+        "match_attempts": 0,
+    }
+
+
+def _serialize_pending_batch_match(db: Session, raw: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Serialize batch matching challenge without exposing which answer belongs to which question."""
+    if not raw:
+        return None
+    q_ids = list(raw.get("question_ids") or [])
+    options_meta = list(raw.get("options") or [])
+    matched_qids = set(raw.get("matched_qids") or [])
+    matched_pairs = dict(raw.get("matched_pairs") or {})
+    matched_answer_keys = set(matched_pairs.values())
+    wrong_qids = list(raw.get("wrong_qids") or [])
+
+    all_needed = list(dict.fromkeys(q_ids + [o["source_question_id"] for o in options_meta]))
+    if not all_needed:
+        return None
+
+    q_map = {
+        q.id: q
+        for q in db.scalars(select(Question).where(Question.id.in_(all_needed))).all()
+    }
+    ch_ids = list({q.chapter_id for q in q_map.values()})
+    ch_map = {
+        ch.id: ch
+        for ch in db.scalars(select(Chapter).where(Chapter.id.in_(ch_ids))).all()
+    } if ch_ids else {}
+
+    questions_payload = []
+    for idx, qid in enumerate(q_ids):
+        q = q_map.get(qid)
+        if not q:
+            continue
+        ch = ch_map.get(q.chapter_id)
+        questions_payload.append({
+            "question_id": q.id,
+            "order_in_batch": idx + 1,
+            "chapter_number": ch.chapter_number if ch else None,
+            "question_number": q.question_number,
+            "question_type": q.question_type,
+            "marks": q.marks,
+            "question_text": q.question_text,
+            "is_matched": q.id in matched_qids,
+            "matched_answer_key": matched_pairs.get(q.id),
+        })
+
+    answers_payload = []
+    for idx, opt in enumerate(options_meta):
+        src_q = q_map.get(opt["source_question_id"])
+        ans_key = opt["answer_key"]
+        answers_payload.append({
+            "answer_key": ans_key,
+            "label": _MATCH_ANSWER_LABELS[idx] if idx < len(_MATCH_ANSWER_LABELS) else str(idx + 1),
+            "answer_text": src_q.answer_text if src_q and src_q.answer_text else "",
+            "is_matched": ans_key in matched_answer_keys,
+        })
+
+    return {
+        "batch_number": int(raw.get("batch_number", 1)),
+        "round_number": int(raw.get("round_number", 1)),
+        "total_pairs": len(questions_payload),
+        "matched_count": len(matched_qids),
+        "matched_qids": list(raw.get("matched_qids") or []),
+        "matched_answer_keys": list(matched_answer_keys),
+        "wrong_qids": wrong_qids,
+        "wrong_attempts_count": int(raw.get("wrong_attempts_count", raw.get("match_attempts", 0))),
+        "total_match_attempts": int(raw.get("total_match_attempts", 0)),
+        "match_attempts": int(raw.get("match_attempts", 0)),
+        "questions": questions_payload,
+        "shuffled_answers": answers_payload,
+    }
+
+
 def serialize_session_state(db: Session, session: LearningSession) -> dict[str, Any]:
     summary = build_learning_session_summary(db, session)
     batch_state = session.batch_state or {}
@@ -617,6 +725,11 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
             )
 
     completed_in_batch = [qid for qid in batch_ids if qid in (session.completed_questions or [])]
+    pending_match = (
+        _serialize_pending_batch_match(db, batch_state.get("pending_batch_match"))
+        if session.mode == "interactive_2m"
+        else None
+    )
 
     return {
         "id": session.id,
@@ -636,6 +749,7 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
         "batch_question_ids": batch_ids,
         "batch_completed_ids": completed_in_batch,
         "in_retry_phase": bool(batch_state.get("in_retry_phase", False)),
+        "pending_batch_match": pending_match,
         "round_number": summary["round_number"],
         "round_total_questions": summary["round_total_questions"],
         "round_answered_count": summary["round_answered_count"],
@@ -1037,6 +1151,12 @@ def _submit_mcq_round_step(
         )
     )
 
+    if (session.batch_state or {}).get("pending_batch_match"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Complete the Match the Correct Answer activity for the current batch before continuing.",
+        )
+
     q_order = list(session.question_order or [])
     completed = list(session.completed_questions or [])
     first_correct = list(session.first_attempt_correct or [])
@@ -1211,6 +1331,12 @@ def submit_learning_answer(
             self_assessed_correct=self_assessed_correct,
         )
 
+    if (session.batch_state or {}).get("pending_batch_match"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Complete the Match the Correct Answer activity for the current batch before continuing.",
+        )
+
     q_order = list(session.question_order or [])
     batch_number_before = session.current_batch
     batch_ids = _get_batch_ids(q_order, batch_number_before)
@@ -1374,6 +1500,7 @@ def submit_learning_answer(
     batch_completed_number = None
     next_question_id: str | None = None
     should_emit_batch_summary = False
+    pending_batch_match_raw = batch_state.get("pending_batch_match")
 
     if remaining_initial:
         # Still working through original 5 questions of current batch
@@ -1395,6 +1522,13 @@ def submit_learning_answer(
             # Completed a full retry pass and questions still remain -> emit updated summary & reset pass
             should_emit_batch_summary = True
             retry_pass_remaining = list(retry_queue)
+    elif session.mode == "interactive_2m":
+        # Interactive section: Require mandatory batch Match the Correct Answer activity before unlocking next batch
+        batch_completed_number = batch_number_before
+        retry_pass_remaining = []
+        in_retry_phase = False
+        next_question_id = None
+        pending_batch_match_raw = _create_pending_batch_match(batch_number_before, batch_ids)
     else:
         # ALL questions in current batch have been answered correctly at least once!
         batch_completed_number = batch_number_before
@@ -1418,13 +1552,17 @@ def submit_learning_answer(
     session.retry_queue = retry_queue
     session.first_attempt_correct = first_correct
     session.required_retry_questions = required_retry
-    session.batch_state = {
+    next_batch_state: dict[str, Any] = {
         "flow": batch_state.get("flow", "batch_5"),
         "shuffle_mode": batch_state.get("shuffle_mode", "original"),
         "remaining_initial": remaining_initial,
         "in_retry_phase": in_retry_phase,
         "retry_pass_remaining": retry_pass_remaining,
+        "completed_match_batches": list(batch_state.get("completed_match_batches", [])),
     }
+    if pending_batch_match_raw is not None:
+        next_batch_state["pending_batch_match"] = pending_batch_match_raw
+    session.batch_state = next_batch_state
     session.current_question_id = next_question_id
     session.total_attempts = (session.total_attempts or 0) + 1
     session.version = (session.version or 1) + 1
@@ -1469,6 +1607,320 @@ def submit_learning_answer(
         "session_completed": session.session_status == "completed",
         "batch_summary": batch_summary,
         "round_summary": None,
+        "session": serialize_session_state(db, session),
+    }
+
+
+def submit_learning_match_attempt(
+    db: Session,
+    user_id: str,
+    session_id: str,
+    batch_number: int,
+    question_id: str,
+    answer_key: str,
+    expected_version: int | None = None,
+) -> dict[str, Any]:
+    """
+    Validates a single selected (question_id, answer_key) tap pair:
+    - If correct: strikes out both question and answer key in current round.
+    - If incorrect: does NOT strike out either item, increments incorrect attempts, and flags question for retry.
+    Once all questions in the round are struck out:
+    - If any question had wrong attempts in this round, generates a new shuffled retry round with only missed questions.
+    - If all questions were matched cleanly on first try, unlocks the next batch (or completes final batch).
+    """
+    session = db.get(LearningSession, session_id)
+    if not session or session.user_id != user_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Learning session not found.")
+    if session.session_status != "in_progress":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This learning session is already completed.")
+    if expected_version is not None and expected_version != session.version:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Session was updated elsewhere. Please refresh to resume latest progress.",
+        )
+
+    batch_state = dict(session.batch_state or {})
+    pending = dict(batch_state.get("pending_batch_match") or {})
+    if not pending or int(pending.get("batch_number", 0)) != batch_number:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No pending matching activity found for this batch.",
+        )
+
+    q_ids = list(pending.get("question_ids") or [])
+    options_meta = list(pending.get("options") or [])
+    key_to_src = {opt["answer_key"]: opt["source_question_id"] for opt in options_meta}
+    matched_qids = list(pending.get("matched_qids") or [])
+    matched_pairs = dict(pending.get("matched_pairs") or {})
+    wrong_qids = list(pending.get("wrong_qids") or [])
+
+    if question_id not in q_ids:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid question in matching pair.")
+    if answer_key not in key_to_src:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid answer option in matching pair.")
+    if question_id in matched_qids or answer_key in set(matched_pairs.values()):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This question or answer is already matched and struck out.",
+        )
+
+    src_qid = key_to_src[answer_key]
+    q_map = {
+        q.id: q
+        for q in db.scalars(select(Question).where(Question.id.in_(list({question_id, src_qid})))).all()
+    }
+    is_correct = src_qid == question_id
+    if not is_correct:
+        q_obj = q_map.get(question_id)
+        src_obj = q_map.get(src_qid)
+        if q_obj and src_obj and q_obj.answer_text and src_obj.answer_text:
+            is_correct = _norm_answer_token(q_obj.answer_text) == _norm_answer_token(src_obj.answer_text)
+
+    total_attempts = int(pending.get("total_match_attempts", 0)) + 1
+    wrong_attempts_count = int(pending.get("wrong_attempts_count", pending.get("match_attempts", 0)))
+    current_round = int(pending.get("round_number", 1))
+    round_completed = False
+    round_has_errors = False
+    retry_round_started = False
+    retry_question_count = 0
+    batch_unlocked_next = False
+
+    if not is_correct:
+        wrong_attempts_count += 1
+        if question_id not in wrong_qids:
+            wrong_qids.append(question_id)
+        pending["wrong_qids"] = wrong_qids
+        pending["wrong_attempts_count"] = wrong_attempts_count
+        pending["total_match_attempts"] = total_attempts
+        pending["match_attempts"] = wrong_attempts_count
+        batch_state["pending_batch_match"] = pending
+        session.batch_state = batch_state
+        session.version = (session.version or 1) + 1
+        session.updated_at = utcnow()
+        db.commit()
+        db.refresh(session)
+    else:
+        matched_qids.append(question_id)
+        matched_pairs[question_id] = answer_key
+        pending["matched_qids"] = matched_qids
+        pending["matched_pairs"] = matched_pairs
+        pending["wrong_attempts_count"] = wrong_attempts_count
+        pending["total_match_attempts"] = total_attempts
+
+        all_done_in_round = len(matched_qids) >= len(q_ids)
+        if not all_done_in_round:
+            batch_state["pending_batch_match"] = pending
+            session.batch_state = batch_state
+            session.version = (session.version or 1) + 1
+            session.updated_at = utcnow()
+            db.commit()
+            db.refresh(session)
+        else:
+            round_completed = True
+            q_order = list(session.question_order or [])
+            full_batch_ids = _get_batch_ids(q_order, batch_number)
+            if wrong_qids:
+                # Mistakes happened during this round -> repeat ONLY the missed question(s) in a fresh shuffled round
+                round_has_errors = True
+                retry_round_started = True
+                retry_question_count = len(wrong_qids)
+                next_pending = _create_pending_batch_match(
+                    batch_number=batch_number,
+                    round_q_ids=wrong_qids,
+                    batch_ids=full_batch_ids,
+                    round_number=current_round + 1,
+                )
+                next_pending["wrong_attempts_count"] = wrong_attempts_count
+                next_pending["total_match_attempts"] = total_attempts
+                batch_state["pending_batch_match"] = next_pending
+                session.batch_state = batch_state
+                session.version = (session.version or 1) + 1
+                session.updated_at = utcnow()
+                db.commit()
+                db.refresh(session)
+            else:
+                # Completed current round with ZERO wrong attempts -> unlock next batch (or finish session)
+                completed_matches = list(batch_state.get("completed_match_batches", []))
+                if batch_number not in completed_matches:
+                    completed_matches.append(batch_number)
+                next_batch = batch_number + 1
+                next_batch_ids = _get_batch_ids(q_order, next_batch)
+
+                next_question_id: str | None = None
+                remaining_initial: list[str] = []
+                if next_batch_ids:
+                    session.current_batch = next_batch
+                    next_question_id = next_batch_ids[0]
+                    remaining_initial = next_batch_ids[1:]
+                    batch_unlocked_next = True
+                else:
+                    session.session_status = "completed"
+
+                session.current_question_id = next_question_id
+                session.batch_state = {
+                    "flow": batch_state.get("flow", "batch_5"),
+                    "shuffle_mode": batch_state.get("shuffle_mode", "original"),
+                    "remaining_initial": remaining_initial,
+                    "in_retry_phase": False,
+                    "retry_pass_remaining": [],
+                    "completed_match_batches": completed_matches,
+                }
+                session.version = (session.version or 1) + 1
+                session.updated_at = utcnow()
+                db.commit()
+                db.refresh(session)
+
+    return {
+        "is_correct": is_correct,
+        "question_id": question_id,
+        "answer_key": answer_key,
+        "completed_round_number": current_round,
+        "wrong_attempts_count": wrong_attempts_count,
+        "total_match_attempts": total_attempts,
+        "round_completed": round_completed,
+        "round_has_errors": round_has_errors,
+        "retry_round_started": retry_round_started,
+        "retry_question_count": retry_question_count,
+        "batch_unlocked_next": batch_unlocked_next,
+        "session_completed": session.session_status == "completed",
+        "session": serialize_session_state(db, session),
+    }
+
+
+def submit_learning_batch_match(
+    db: Session,
+    user_id: str,
+    session_id: str,
+    batch_number: int,
+    pairs: list[LearningMatchPair],
+    expected_version: int | None = None,
+) -> dict[str, Any]:
+    """
+    Validates the batch-based Match the Correct Answer activity.
+    Unlocks the next batch (or completes the session on the final batch) only when
+    every question in the current batch is paired with its correct answer.
+    """
+    session = db.get(LearningSession, session_id)
+    if not session or session.user_id != user_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Learning session not found.")
+    if session.session_status != "in_progress":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This learning session is already completed.")
+    if expected_version is not None and expected_version != session.version:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Session was updated elsewhere. Please refresh to resume latest progress.",
+        )
+
+    batch_state = dict(session.batch_state or {})
+    pending = dict(batch_state.get("pending_batch_match") or {})
+    if not pending or int(pending.get("batch_number", 0)) != batch_number:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No pending matching activity found for this batch.",
+        )
+
+    q_ids = list(pending.get("question_ids") or [])
+    options_meta = list(pending.get("options") or [])
+    key_to_src = {opt["answer_key"]: opt["source_question_id"] for opt in options_meta}
+
+    if len(pairs) != len(q_ids):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please match every question with an answer before validating.",
+        )
+
+    submitted_by_qid: dict[str, str] = {}
+    used_keys: set[str] = set()
+    for p in pairs:
+        if p.question_id not in q_ids:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid question in matching pairs.")
+        if p.answer_key not in key_to_src:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid answer option in matching pairs.")
+        if p.question_id in submitted_by_qid or p.answer_key in used_keys:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Each question must be matched with a unique answer.",
+            )
+        submitted_by_qid[p.question_id] = p.answer_key
+        used_keys.add(p.answer_key)
+
+    q_map = {
+        q.id: q
+        for q in db.scalars(select(Question).where(Question.id.in_(q_ids))).all()
+    }
+
+    pair_results: list[dict[str, Any]] = []
+    correct_count = 0
+    for qid in q_ids:
+        sel_key = submitted_by_qid[qid]
+        src_qid = key_to_src[sel_key]
+        is_match_ok = src_qid == qid
+        if not is_match_ok:
+            q_obj = q_map.get(qid)
+            src_obj = q_map.get(src_qid)
+            if q_obj and src_obj and q_obj.answer_text and src_obj.answer_text:
+                is_match_ok = _norm_answer_token(q_obj.answer_text) == _norm_answer_token(src_obj.answer_text)
+        if is_match_ok:
+            correct_count += 1
+        pair_results.append({
+            "question_id": qid,
+            "answer_key": sel_key,
+            "is_correct": is_match_ok,
+        })
+
+    match_attempts = int(pending.get("match_attempts", 0)) + 1
+    all_correct = correct_count == len(q_ids)
+
+    batch_unlocked_next = False
+    if not all_correct:
+        pending["match_attempts"] = match_attempts
+        batch_state["pending_batch_match"] = pending
+        session.batch_state = batch_state
+        session.version = (session.version or 1) + 1
+        session.updated_at = utcnow()
+        db.commit()
+        db.refresh(session)
+    else:
+        completed_matches = list(batch_state.get("completed_match_batches", []))
+        if batch_number not in completed_matches:
+            completed_matches.append(batch_number)
+        q_order = list(session.question_order or [])
+        next_batch = batch_number + 1
+        next_batch_ids = _get_batch_ids(q_order, next_batch)
+
+        next_question_id: str | None = None
+        remaining_initial: list[str] = []
+        if next_batch_ids:
+            session.current_batch = next_batch
+            next_question_id = next_batch_ids[0]
+            remaining_initial = next_batch_ids[1:]
+            batch_unlocked_next = True
+        else:
+            session.session_status = "completed"
+
+        session.current_question_id = next_question_id
+        session.batch_state = {
+            "flow": batch_state.get("flow", "batch_5"),
+            "shuffle_mode": batch_state.get("shuffle_mode", "original"),
+            "remaining_initial": remaining_initial,
+            "in_retry_phase": False,
+            "retry_pass_remaining": [],
+            "completed_match_batches": completed_matches,
+        }
+        session.version = (session.version or 1) + 1
+        session.updated_at = utcnow()
+        db.commit()
+        db.refresh(session)
+
+    return {
+        "all_correct": all_correct,
+        "batch_number": batch_number,
+        "correct_count": correct_count,
+        "total_pairs": len(q_ids),
+        "match_attempts": match_attempts,
+        "pair_results": pair_results,
+        "batch_unlocked_next": batch_unlocked_next,
+        "session_completed": session.session_status == "completed",
         "session": serialize_session_state(db, session),
     }
 
