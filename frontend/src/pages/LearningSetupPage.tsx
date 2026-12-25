@@ -275,22 +275,20 @@ export const LearningSetupPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setChapterScope('all')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                        chapterScope === 'all'
-                          ? 'bg-navy-900 text-white border-navy-900'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${chapterScope === 'all'
+                        ? 'bg-navy-900 text-white border-navy-900'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
                     >
                       All 28 Chapters ({totalVerified})
                     </button>
                     <button
                       type="button"
                       onClick={() => setChapterScope('custom')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                        chapterScope === 'custom'
-                          ? 'bg-navy-900 text-white border-navy-900'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${chapterScope === 'custom'
+                        ? 'bg-navy-900 text-white border-navy-900'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
                     >
                       Choose Chapters ({selectedChapters.length} selected)
                     </button>
@@ -324,11 +322,10 @@ export const LearningSetupPage: React.FC = () => {
                       {chapters.map((ch) => (
                         <label
                           key={ch.id}
-                          className={`flex items-center gap-2 text-xs p-2 rounded-lg border cursor-pointer transition-colors ${
-                            selectedChapters.includes(ch.id)
-                              ? 'bg-navy-50 border-navy-300 text-navy-950 font-medium'
-                              : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'
-                          }`}
+                          className={`flex items-center gap-2 text-xs p-2 rounded-lg border cursor-pointer transition-colors ${selectedChapters.includes(ch.id)
+                            ? 'bg-navy-50 border-navy-300 text-navy-950 font-medium'
+                            : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'
+                            }`}
                         >
                           <input
                             type="checkbox"
@@ -414,9 +411,8 @@ export const LearningSetupPage: React.FC = () => {
                   key={qt}
                   type="button"
                   onClick={() => toggleType(qt)}
-                  className={`p-4 rounded-xl border-2 text-left transition-all flex items-center justify-between ${
-                    active ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
-                  }`}
+                  className={`p-4 rounded-xl border-2 text-left transition-all flex items-center justify-between ${active ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
+                    }`}
                 >
                   <div>
                     <div className="font-semibold text-sm text-slate-900">{info.ta}</div>
@@ -440,9 +436,8 @@ export const LearningSetupPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setMode('standard')}
-              className={`p-4 rounded-xl border-2 text-left ${
-                mode === 'standard' ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
-              }`}
+              className={`p-4 rounded-xl border-2 text-left ${mode === 'standard' ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
+                }`}
             >
               <div className="font-semibold text-sm text-slate-900">Standard Learning</div>
               <div className="text-xs text-slate-500 mt-0.5">
@@ -456,17 +451,16 @@ export const LearningSetupPage: React.FC = () => {
                 setMode('interactive_2m');
                 setSelectedTypes(['very_short']);
               }}
-              className={`p-4 rounded-xl border-2 text-left relative ${
-                mode === 'interactive_2m'
-                  ? 'border-emerald-600 bg-emerald-50/70'
-                  : 'border-slate-200 hover:border-emerald-300'
-              }`}
+              className={`p-4 rounded-xl border-2 text-left relative ${mode === 'interactive_2m'
+                ? 'border-emerald-600 bg-emerald-50/70'
+                : 'border-slate-200 hover:border-emerald-300'
+                }`}
             >
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold mb-1.5">
                 <MousePointerClick className="w-3 h-3" /> NEW SECTION
               </span>
               <div className="font-semibold text-sm text-navy-900">
-                Interactive 2-Mark (W3Schools Style)
+                Interactive 2-Marks
               </div>
               <div className="text-xs text-slate-600 mt-0.5">
                 Click-to-select & click-to-place blanks for 2-mark questions (
@@ -484,9 +478,8 @@ export const LearningSetupPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setMode('incorrect_only')}
-              className={`p-4 rounded-xl border-2 text-left ${
-                mode === 'incorrect_only' ? 'border-red-600 bg-red-50' : 'border-slate-200 hover:border-slate-300'
-              }`}
+              className={`p-4 rounded-xl border-2 text-left ${mode === 'incorrect_only' ? 'border-red-600 bg-red-50' : 'border-slate-200 hover:border-slate-300'
+                }`}
             >
               <div className="font-semibold text-sm text-red-800">Incorrect Questions Only</div>
               <div className="text-xs text-red-700/80 mt-0.5">
@@ -511,9 +504,8 @@ export const LearningSetupPage: React.FC = () => {
                   key={sm}
                   type="button"
                   onClick={() => setShuffleMode(sm)}
-                  className={`p-3.5 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${
-                    active ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
-                  }`}
+                  className={`p-3.5 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${active ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
+                    }`}
                 >
                   <div>
                     <div className="font-semibold text-sm text-slate-900">{info.title}</div>
