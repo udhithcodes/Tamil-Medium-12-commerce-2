@@ -918,8 +918,7 @@ export const LearningSessionPage: React.FC = () => {
                         disabled={Boolean(feedback)}
                         onClick={() => handleBlankClick(bIdx)}
                         aria-label={`Blank ${bIdx + 1}${placed ? `: ${placed.text} (click to remove)` : ' (empty)'}`}
-                        className={`flex-1 min-h-[44px] px-4 py-2 rounded-xl border-2 text-left text-sm sm:text-base font-semibold transition-all flex items-center justify-between gap-2 ${
-                          feedback
+                        className={`flex-1 min-h-[44px] px-4 py-2 rounded-xl border-2 text-left text-sm sm:text-base font-semibold transition-all flex items-center justify-between gap-2 ${feedback
                             ? slotCorrect
                               ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                               : 'border-red-400 bg-red-50 text-red-950'
@@ -928,7 +927,7 @@ export const LearningSessionPage: React.FC = () => {
                               : isTarget || selectedChip
                                 ? 'border-amber-500 border-dashed bg-amber-50/70 text-amber-800 animate-pulse'
                                 : 'border-champagne border-dashed bg-ivory text-taupe hover:border-espresso'
-                        }`}
+                          }`}
                       >
                         <span className="break-words min-w-0">
                           {placed ? placed.text : `Click to place Answer #${bIdx + 1}`}
@@ -967,8 +966,7 @@ export const LearningSessionPage: React.FC = () => {
                         disabled={Boolean(feedback)}
                         onClick={() => handleBlankClick(bIdx)}
                         aria-label={`Blank ${bIdx + 1}${placed ? `: ${placed.text} (click to remove)` : ' (empty)'}`}
-                        className={`inline-flex items-center gap-1.5 align-middle min-w-[110px] max-w-full px-3 py-1 my-0.5 mx-1 rounded-lg border-2 text-sm sm:text-base font-bold transition-all ${
-                          feedback
+                        className={`inline-flex items-center gap-1.5 align-middle min-w-[110px] max-w-full px-3 py-1 my-0.5 mx-1 rounded-lg border-2 text-sm sm:text-base font-bold transition-all ${feedback
                             ? slotCorrect
                               ? 'border-emerald-500 bg-emerald-100 text-emerald-950'
                               : 'border-red-400 bg-red-100 text-red-950'
@@ -977,7 +975,7 @@ export const LearningSessionPage: React.FC = () => {
                               : isTarget || selectedChip
                                 ? 'border-amber-500 border-dashed bg-amber-50 text-amber-800'
                                 : 'border-champagne border-dashed bg-ivory text-taupe hover:border-espresso'
-                        }`}
+                          }`}
                       >
                         <span className="break-words">
                           {placed ? placed.text : `Blank ${bIdx + 1}`}

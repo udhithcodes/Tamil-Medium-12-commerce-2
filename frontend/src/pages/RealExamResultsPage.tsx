@@ -122,9 +122,8 @@ export const RealExamResultsPage: React.FC = () => {
               <button
                 key={f.id}
                 onClick={() => setFilter(f.id as typeof filter)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  filter === f.id ? 'bg-espresso text-ivory' : 'bg-ivory border border-sand-border text-espresso-secondary hover:bg-sand-hover'
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${filter === f.id ? 'bg-espresso text-ivory' : 'bg-ivory border border-sand-border text-espresso-secondary hover:bg-sand-hover'
+                  }`}
               >
                 {f.label}
               </button>

@@ -481,9 +481,8 @@ export const RealExamTakePage: React.FC = () => {
 
           <div className="flex items-center gap-2 shrink-0">
             <div
-              className={`px-2.5 sm:px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 font-bold text-xs sm:text-base tabular-nums whitespace-nowrap ${
-                lowTime ? 'bg-red-600 text-white animate-pulse' : 'bg-white/10 text-ivory'
-              }`}
+              className={`px-2.5 sm:px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 font-bold text-xs sm:text-base tabular-nums whitespace-nowrap ${lowTime ? 'bg-red-600 text-white animate-pulse' : 'bg-white/10 text-ivory'
+                }`}
             >
               <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               {formatTimer(remainingSeconds)}
@@ -542,9 +541,8 @@ export const RealExamTakePage: React.FC = () => {
                     <button
                       key={item.question_id}
                       onClick={() => navigateToQuestion(idx)}
-                      className={`h-8 rounded-lg border text-xs font-bold tabular-nums ${cls} ${
-                        isCurr ? 'ring-2 ring-espresso ring-offset-1' : ''
-                      }`}
+                      className={`h-8 rounded-lg border text-xs font-bold tabular-nums ${cls} ${isCurr ? 'ring-2 ring-espresso ring-offset-1' : ''
+                        }`}
                     >
                       {idx + 1}
                     </button>
@@ -595,16 +593,14 @@ export const RealExamTakePage: React.FC = () => {
                     key={opt.key}
                     type="button"
                     onClick={() => handleSelectAnswer(opt.key)}
-                    className={`w-full text-left p-3.5 sm:p-4 rounded-xl border-2 transition-all flex items-start gap-3 ${
-                      selected
-                        ? 'border-espresso bg-sand-selected text-espresso'
-                        : 'border-sand-border hover:border-champagne bg-ivory'
-                    }`}
+                    className={`w-full text-left p-3.5 sm:p-4 rounded-xl border-2 transition-all flex items-start gap-3 ${selected
+                      ? 'border-espresso bg-sand-selected text-espresso'
+                      : 'border-sand-border hover:border-champagne bg-ivory'
+                      }`}
                   >
                     <span
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm shrink-0 ${
-                        selected ? 'bg-espresso text-ivory' : 'bg-sand-hover text-espresso'
-                      }`}
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm shrink-0 ${selected ? 'bg-espresso text-ivory' : 'bg-sand-hover text-espresso'
+                        }`}
                     >
                       {opt.key}
                     </span>
@@ -689,9 +685,8 @@ export const RealExamTakePage: React.FC = () => {
                 <button
                   key={item.question_id}
                   onClick={() => navigateToQuestion(idx)}
-                  className={`h-9 rounded-lg border text-xs font-bold tabular-nums transition-all ${cls} ${
-                    isCurr ? 'ring-2 ring-espresso ring-offset-1' : ''
-                  }`}
+                  className={`h-9 rounded-lg border text-xs font-bold tabular-nums transition-all ${cls} ${isCurr ? 'ring-2 ring-espresso ring-offset-1' : ''
+                    }`}
                 >
                   {idx + 1}
                 </button>
