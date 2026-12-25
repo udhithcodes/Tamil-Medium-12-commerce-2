@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, ClipboardCheck, Loader2, Play, ShieldAlert } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ClipboardCheck, ListChecks, Loader2, Play, ShieldAlert, Sparkles } from 'lucide-react';
 import { apiRequest } from '../services/api';
 import type { ChapterSummary, ExamAvailability } from '../types';
 
@@ -112,43 +112,88 @@ export const RealExamSetupPage: React.FC = () => {
 
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-8 space-y-6 shadow-sm">
         {/* Exam mode selection */}
-        <div>
-          <label className="block text-sm font-bold text-navy-900 mb-3">
-            1. Select Examination Type
-          </label>
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-bold text-navy-900">
+              1. Select Examination Type
+            </label>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Choose a standard exam mode below, or pick the separate All 1-Mark MCQs exam.
+            </p>
+          </div>
           <div className="grid sm:grid-cols-2 gap-3">
             {[
               { id: '100_q', title: '100-Question Exam', sub: 'Balanced 100-question simulation', dur: 90 },
-              {
-                id: 'all_mcq',
-                title: `All 1-Mark MCQs (${availability.mcq_only_count} Questions)`,
-                sub: `All ${availability.mcq_only_count} verified 1-mark MCQs in random order`,
-                dur: 120,
-              },
               { id: '150_q', title: '150-Question Exam', sub: 'Mixed MCQ + Descriptive (150 questions)', dur: 150 },
               { id: 'full_syllabus', title: 'Full Syllabus Exam', sub: 'All eligible published questions', dur: 180 },
               { id: 'chapter_wise', title: 'Chapter-wise Exam', sub: 'Custom selection of chapters', dur: 45 },
             ].map((m) => (
               <button
                 key={m.id}
+                type="button"
                 onClick={() => {
                   const nextMode = m.id as typeof examMode;
                   setExamMode(nextMode);
                   setDurationMinutes(m.dur);
-                  if (nextMode === 'all_mcq') {
-                    setIncludeDescriptive(false);
-                  } else if (nextMode === '150_q' && !availability.can_start_150_mcq) {
+                  if (nextMode === '150_q' && !availability.can_start_150_mcq) {
                     setIncludeDescriptive(true);
                   }
                 }}
-                className={`p-4 rounded-xl border-2 text-left transition-all ${
+                className={`p-4 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${
                   examMode === m.id ? 'border-navy-800 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
-                <div className="font-bold text-sm text-navy-900">{m.title}</div>
-                <div className="text-xs text-slate-500 mt-0.5">{m.sub}</div>
+                <div>
+                  <div className="font-bold text-sm text-navy-900">{m.title}</div>
+                  <div className="text-xs text-slate-500 mt-0.5">{m.sub}</div>
+                </div>
+                {examMode === m.id && <CheckCircle2 className="w-5 h-5 text-navy-800 shrink-0" />}
               </button>
             ))}
+          </div>
+
+          {/* Separated 1-Mark MCQs Only section */}
+          <div className="pt-4 border-t border-dashed border-slate-300 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                <ListChecks className="w-4 h-4 text-emerald-700 shrink-0" />
+                <span>Separate Section — All 1-Mark MCQs Only</span>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                1-MARK MCQs ONLY • NO DESCRIPTIVE
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setExamMode('all_mcq');
+                setDurationMinutes(120);
+                setIncludeDescriptive(false);
+              }}
+              className={`w-full p-4 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-3 ${
+                examMode === 'all_mcq'
+                  ? 'border-emerald-600 bg-emerald-50/70'
+                  : 'border-emerald-200 bg-emerald-50/20 hover:border-emerald-400'
+              }`}
+            >
+              <div>
+                <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                    <Sparkles className="w-3 h-3" /> SEPARATE MCQ EXAM
+                  </span>
+                  <span className="text-[11px] font-medium text-emerald-800">
+                    All 28 Chapters • Random Order • Auto-Graded
+                  </span>
+                </div>
+                <div className="font-bold text-sm text-navy-900">
+                  All 1-Mark MCQs ({availability.mcq_only_count} Questions)
+                </div>
+                <div className="text-xs text-slate-600 mt-0.5">
+                  All {availability.mcq_only_count} verified 1-mark MCQs in random order (separate from 2M / 3M / 5M exams above).
+                </div>
+              </div>
+              {examMode === 'all_mcq' && <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-1" />}
+            </button>
           </div>
         </div>
 
@@ -204,7 +249,7 @@ export const RealExamSetupPage: React.FC = () => {
         )}
 
         {/* Duration */}
-        <div>
+        <div className="pt-6 border-t border-slate-200">
           <label className="block text-sm font-bold text-navy-900 mb-2">
             2. Duration (Minutes)
           </label>
