@@ -159,7 +159,7 @@ export const LearningSetupPage: React.FC = () => {
           Learning Exam Setup
         </h1>
         <p className="text-sm text-slate-600 mt-1">
-          <strong>1-Mark MCQs</strong> use Round-by-Round Mastery (finish all MCQs in Round 1, then repeat only incorrect ones in Round 2, 3… until 100%). <strong>2M / 3M / 5M</strong> use the 5-Question Batch Retry System.
+          Uses the <strong>5-Question Batch Retry System</strong>: wrongly answered questions in any category (<strong>1-Mark MCQs</strong>, <strong>2M</strong>, <strong>3M</strong>, <strong>5M</strong>, and <strong>Interactive</strong>) repeat until all 5 in the batch are answered correctly before unlocking the next batch.
         </p>
       </div>
 

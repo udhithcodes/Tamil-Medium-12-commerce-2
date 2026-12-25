@@ -702,7 +702,7 @@ def start_learning_session(
         )
 
     eligible_id_set = {q.id for q in questions}
-    expected_flow = "mcq_rounds" if sorted(effective_types) == ["mcq"] else "batch_5"
+    expected_flow = "batch_5"
 
     # Reuse unfinished session only if the student has already answered at least one
     # question in it, and chapters/types/mode/shuffle_mode/flow all match.

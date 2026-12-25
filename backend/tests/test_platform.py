@@ -546,118 +546,103 @@ def test_two_and_three_mark_point_checklist_and_batch_summary():
     assert last_res["session"]["current_batch"] == 2
 
 
-def test_mcq_round_by_round_wrong_question_repetition():
-    # Exact user workflow: 140 MCQs -> 90 correct / 50 wrong in Round 1 ->
-    # 50 repeated in Round 2 (40 correct / 10 wrong) -> 10 repeated in Round 3 -> 100% accuracy!
+def test_mcq_five_question_batch_retry_with_repeated_mistakes():
+    # 1-Mark MCQs use the 5-Question Batch Retry System:
+    # Wrong questions repeat until answered correctly (even across multiple wrong attempts)
+    # before Batch 2 can unlock.
     start = client.post(
         "/api/learning/start",
         headers=STUDENT_A,
-        json={"question_types": ["mcq"], "restart": True},
+        json={"question_types": ["mcq"], "shuffle_mode": "original", "restart": True},
     )
     assert start.status_code == 200
     sess = start.json()
-    assert sess["learning_flow"] == "mcq_rounds"
+    assert sess["learning_flow"] == "batch_5"
     assert sess["total_questions"] == 140
-    assert sess["round_number"] == 1
-    assert sess["round_total_questions"] == 140
+    assert sess["total_batches"] == 28
+    assert sess["current_batch"] == 1
+    assert len(sess["batch_question_ids"]) == 5
 
+    q1, q2, q3, q4, q5 = sess["batch_question_ids"]
     with SessionLocal() as db:
         q_keys = {q.id: q.correct_answer for q in db.query(Question).filter(Question.question_type == "mcq").all()}
+        order = list(db.get(LearningSession, sess["id"]).question_order)
+        batch2_q_id = order[5]
 
-    # Round 1: answer all 140 questions (first 90 correct, last 50 wrong) without stopping at batches of 5
-    wrong_round_1 = set()
-    curr_sess = sess
-    last_fb = None
-    for idx in range(140):
-        curr_q = curr_sess["current_question"]
-        is_right = idx < 90
-        if not is_right:
-            wrong_round_1.add(curr_q["id"])
-        ans = q_keys[curr_q["id"]] if is_right else _wrong_option(q_keys[curr_q["id"]])
-        r = client.post(
+    # Batch 1 pass: Q1 right, Q2 wrong, Q3 right, Q4 wrong, Q5 right
+    curr = sess
+    for qid, is_right in [(q1, True), (q2, False), (q3, True), (q4, False), (q5, True)]:
+        assert curr["current_question_id"] == qid
+        ans = q_keys[qid] if is_right else _wrong_option(q_keys[qid])
+        res = client.post(
             "/api/learning/answer",
             headers=STUDENT_A,
-            json={"session_id": sess["id"], "question_id": curr_q["id"], "selected_answer": ans},
+            json={"session_id": sess["id"], "question_id": qid, "selected_answer": ans},
         )
-        assert r.status_code == 200
-        last_fb = r.json()
-        curr_sess = last_fb["session"]
+        assert res.status_code == 200
+        fb = res.json()
+        assert fb["is_correct"] is is_right
+        curr = fb["session"]
 
-    rs1 = last_fb["round_summary"]
-    assert rs1 is not None
-    assert rs1["round_number"] == 1
-    assert rs1["total_in_round"] == 140
-    assert rs1["correct_in_round"] == 90
-    assert rs1["wrong_in_round"] == 50
-    assert rs1["next_round_number"] == 2
-    assert rs1["next_round_count"] == 50
-    assert rs1["session_completed"] is False
+    # Batch 2 MUST stay locked and retry queue holds Q2 and Q4
+    assert curr["current_batch"] == 1
+    assert curr["in_retry_phase"] is True
+    assert curr["retry_queue"] == [q2, q4]
+    assert fb["batch_unlocked_next"] is False
+    assert fb["batch_summary"]["has_retry_questions"] is True
+    assert fb["batch_summary"]["retry_count"] == 2
 
-    # Browser resume preserves pending round summary until acknowledged
-    resumed = client.get(f"/api/learning/resume?session_id={sess['id']}", headers=STUDENT_A).json()
-    assert resumed["pending_round_summary"]["round_number"] == 1
-    cont = client.post(f"/api/learning/sessions/{sess['id']}/continue-round", headers=STUDENT_A).json()
-    assert cont["pending_round_summary"] is None
-    assert cont["round_number"] == 2
-    assert cont["round_total_questions"] == 50
+    # Cannot jump to Batch 2 while retry questions remain
+    jump_res = client.post(
+        "/api/learning/answer",
+        headers=STUDENT_A,
+        json={"session_id": sess["id"], "question_id": batch2_q_id, "selected_answer": q_keys[batch2_q_id]},
+    )
+    assert jump_res.status_code == 400
 
-    # Round 2: ONLY the 50 incorrect questions are asked (40 right, 10 wrong)
-    seen_round_2 = set()
-    wrong_round_2 = set()
-    curr_sess = cont
-    for idx in range(50):
-        curr_q = curr_sess["current_question"]
-        seen_round_2.add(curr_q["id"])
-        is_right = idx < 40
-        if not is_right:
-            wrong_round_2.add(curr_q["id"])
-        ans = q_keys[curr_q["id"]] if is_right else _wrong_option(q_keys[curr_q["id"]])
-        last_fb = client.post(
-            "/api/learning/answer",
-            headers=STUDENT_A,
-            json={"session_id": sess["id"], "question_id": curr_q["id"], "selected_answer": ans},
-        ).json()
-        curr_sess = last_fb["session"]
+    # Retry Q2 -> answered right -> only Q4 remains
+    r_q2 = client.post(
+        "/api/learning/answer",
+        headers=STUDENT_A,
+        json={"session_id": sess["id"], "question_id": q2, "selected_answer": q_keys[q2]},
+    )
+    assert r_q2.status_code == 200
+    fb_q2 = r_q2.json()
+    assert fb_q2["is_correct"] is True
+    assert fb_q2["batch_unlocked_next"] is False
+    assert fb_q2["session"]["retry_queue"] == [q4]
+    assert fb_q2["session"]["current_question_id"] == q4
 
-    assert seen_round_2 == wrong_round_1
-    rs2 = last_fb["round_summary"]
-    assert rs2["round_number"] == 2
-    assert rs2["total_in_round"] == 50
-    assert rs2["correct_in_round"] == 40
-    assert rs2["wrong_in_round"] == 10
-    assert rs2["next_round_number"] == 3
-    assert rs2["next_round_count"] == 10
+    # Retry Q4 -> answered WRONG AGAIN -> Q4 must stay in retry queue and ask Q4 again!
+    r_q4_wrong = client.post(
+        "/api/learning/answer",
+        headers=STUDENT_A,
+        json={"session_id": sess["id"], "question_id": q4, "selected_answer": _wrong_option(q_keys[q4])},
+    )
+    assert r_q4_wrong.status_code == 200
+    fb_q4_wrong = r_q4_wrong.json()
+    assert fb_q4_wrong["is_correct"] is False
+    assert fb_q4_wrong["batch_unlocked_next"] is False
+    assert fb_q4_wrong["session"]["current_batch"] == 1
+    assert fb_q4_wrong["session"]["in_retry_phase"] is True
+    assert fb_q4_wrong["session"]["retry_queue"] == [q4]
+    assert fb_q4_wrong["session"]["current_question_id"] == q4
 
-    # Round 3: ONLY the 10 remaining incorrect questions are asked -> all 10 answered right -> 100% complete!
-    client.post(f"/api/learning/sessions/{sess['id']}/continue-round", headers=STUDENT_A)
-    seen_round_3 = set()
-    for _ in range(10):
-        curr_q = curr_sess["current_question"]
-        seen_round_3.add(curr_q["id"])
-        last_fb = client.post(
-            "/api/learning/answer",
-            headers=STUDENT_A,
-            json={
-                "session_id": sess["id"],
-                "question_id": curr_q["id"],
-                "selected_answer": q_keys[curr_q["id"]],
-            },
-        ).json()
-        curr_sess = last_fb["session"]
-
-    assert seen_round_3 == wrong_round_2
-    assert last_fb["session_completed"] is True
-    rs3 = last_fb["round_summary"]
-    assert rs3["round_number"] == 3
-    assert rs3["total_in_round"] == 10
-    assert rs3["correct_in_round"] == 10
-    assert rs3["wrong_in_round"] == 0
-    assert rs3["session_completed"] is True
-    assert curr_sess["completed_count"] == 140
-    assert curr_sess["progress_percent"] == 100.0
-    assert curr_sess["first_attempt_correct_count"] == 90
-    assert curr_sess["required_retry_count"] == 50
-    assert curr_sess["total_attempts"] == 200
+    # Retry Q4 again -> answered RIGHT -> Batch 1 complete, Batch 2 unlocks!
+    r_q4_right = client.post(
+        "/api/learning/answer",
+        headers=STUDENT_A,
+        json={"session_id": sess["id"], "question_id": q4, "selected_answer": q_keys[q4]},
+    )
+    assert r_q4_right.status_code == 200
+    fb_q4_right = r_q4_right.json()
+    assert fb_q4_right["is_correct"] is True
+    assert fb_q4_right["batch_completed"] == 1
+    assert fb_q4_right["batch_unlocked_next"] is True
+    assert fb_q4_right["session"]["current_batch"] == 2
+    assert fb_q4_right["session"]["in_retry_phase"] is False
+    assert fb_q4_right["session"]["retry_queue"] == []
+    assert fb_q4_right["session"]["completed_count"] == 5
 
 
 def test_learning_shuffle_modes_and_multi_chapter_selection():
