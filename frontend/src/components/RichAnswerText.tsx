@@ -63,9 +63,8 @@ export const RichAnswerText: React.FC<{ text?: string | null; className?: string
                       {row.map((cell, ci) => (
                         <td
                           key={ci}
-                          className={`px-3 py-2 border-t border-r border-slate-200 last:border-r-0 align-top ${
-                            ci === 0 ? 'font-medium text-navy-900' : ''
-                          }`}
+                          className={`px-3 py-2 border-t border-r border-slate-200 last:border-r-0 align-top ${ci === 0 ? 'font-medium text-navy-900' : ''
+                            }`}
                         >
                           {cell}
                         </td>

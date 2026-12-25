@@ -47,10 +47,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   const adminItems =
     user?.role === 'admin'
       ? [
-          { to: '/admin', label: 'Admin Dashboard', sub: 'Platform Overview', icon: ShieldCheck },
-          { to: '/admin/extraction', label: 'PDF Verification', sub: 'Extraction Review', icon: FileSearch },
-          { to: '/admin/questions', label: 'Question Bank', sub: 'Manage Questions', icon: Database },
-        ]
+        { to: '/admin', label: 'Admin Dashboard', sub: 'Platform Overview', icon: ShieldCheck },
+        { to: '/admin/extraction', label: 'PDF Verification', sub: 'Extraction Review', icon: FileSearch },
+        { to: '/admin/questions', label: 'Question Bank', sub: 'Manage Questions', icon: Database },
+      ]
       : [];
 
   const handleSignOut = async () => {
@@ -66,10 +66,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         end={to === '/admin'}
         onClick={() => setSidebarOpen(false)}
         className={({ isActive }) =>
-          `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
-            isActive
-              ? 'bg-white text-navy-900 font-semibold shadow-sm'
-              : 'text-navy-100 hover:bg-navy-700/70 hover:text-white'
+          `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${isActive
+            ? 'bg-white text-navy-900 font-semibold shadow-sm'
+            : 'text-navy-100 hover:bg-navy-700/70 hover:text-white'
           }`
         }
       >
@@ -93,9 +92,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
       {/* Sidebar (Fixed full viewport height so main content scrolls independently) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-[264px] bg-navy-900 text-white flex flex-col transition-transform duration-200 lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 w-[264px] bg-navy-900 text-white flex flex-col transition-transform duration-200 lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
       >
         <div className="flex items-center justify-between px-5 py-5 border-b border-navy-800">
           <Link to="/dashboard" className="flex items-center gap-3">
@@ -178,9 +176,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
           <div className="flex items-center gap-2 shrink-0">
             <span
-              className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap ${
-                online ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
-              }`}
+              className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap ${online ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
+                }`}
             >
               {online ? <Wifi className="w-3.5 h-3.5 shrink-0" /> : <WifiOff className="w-3.5 h-3.5 shrink-0" />}
               {online ? 'Online' : 'Offline'}
