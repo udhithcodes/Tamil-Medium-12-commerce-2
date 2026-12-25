@@ -119,13 +119,19 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       >
         <div className="flex items-center justify-between px-4 py-4 bg-cream border-b border-sand-border">
           <Link to="/dashboard" className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-espresso text-ivory flex items-center justify-center font-display font-bold text-sm shadow-sm shrink-0">
-              12
+            <div className="w-10 h-10 rounded-xl bg-espresso p-1.5 flex items-center justify-center shadow-sm shrink-0">
+              <img
+                src="/magizh-logo.png"
+                alt="Magizh Technologies logo"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div className="leading-tight min-w-0">
-              <div className="font-display font-bold text-sm text-espresso truncate">Commerce Portal</div>
+              <div className="font-display font-bold text-sm text-espresso truncate">
+                Magizh Technologies
+              </div>
               <div className="text-[11px] font-medium text-espresso-secondary truncate mt-0.5">
-                TN Class 12 TM 2026–2027
+                TN Class 12 Commerce • 2026–2027
               </div>
             </div>
           </Link>

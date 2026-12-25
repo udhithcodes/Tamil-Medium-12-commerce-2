@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import { BookOpenCheck, CheckCircle2, Clock, ShieldCheck, AlertCircle } from 'lucide-react';
+import { CheckCircle2, Clock, ShieldCheck, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { DEV_AUTH_ENABLED } from '../services/api';
 import { isSupabaseConfigured } from '../services/supabase';
@@ -18,9 +18,22 @@ export const LoginPage: React.FC = () => {
         {/* Left Branding Panel */}
         <div className="bg-espresso text-ivory p-8 sm:p-10 flex flex-col justify-between">
           <div>
-            <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-champagne/20 border border-champagne/40 text-xs font-medium text-ivory mb-6">
-              <BookOpenCheck className="w-4 h-4 text-champagne" />
-              Tamil Nadu State Board 2026–2027
+            <div className="flex items-center gap-3.5 mb-6">
+              <div className="w-14 h-14 rounded-2xl bg-white/10 border border-champagne/40 p-2 flex items-center justify-center shrink-0">
+                <img
+                  src="/magizh-logo.png"
+                  alt="Magizh Technologies logo"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div>
+                <div className="font-display text-lg font-bold text-champagne tracking-tight">
+                  Magizh Technologies
+                </div>
+                <div className="text-xs font-medium text-[#E3D8CA]">
+                  Tamil Nadu State Board • 2026–2027
+                </div>
+              </div>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold leading-snug mb-3 text-ivory">
               Class 12 Commerce Exam & Learning Platform
@@ -61,7 +74,7 @@ export const LoginPage: React.FC = () => {
           </div>
 
           <div className="mt-10 pt-5 border-t border-white/15 text-[11px] text-[#C6B9AA]">
-            Source Study Material: 12th Commerce New Study Materials TM 2026–2027 (Mr. P. Vaheeswaran)
+            Magizh Technologies • Source Study Material: 12th Commerce New Study Materials TM 2026–2027 (Mr. P. Vaheeswaran)
           </div>
         </div>
 
