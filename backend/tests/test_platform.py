@@ -851,6 +851,8 @@ def test_interactive_2m_w3schools_section_and_retry_flow():
                 assert pub["interactive_2m"]["blank_count"] == len(spec["expected_answers"])
                 assert len(pub["interactive_2m"]["options"]) == len(spec["raw_options"])
                 assert "expected_answers" not in pub["interactive_2m"]
+                hints = pub["interactive_2m"].get("hints")
+                assert hints and hints["summary"] and len(hints["clues"]) == len(spec["expected_answers"])
 
         assert template_counts["list"] >= 15
         assert template_counts["sentence"] >= 70
@@ -892,6 +894,16 @@ def test_interactive_2m_w3schools_section_and_retry_flow():
         fb = res.json()
         assert fb["is_correct"] is should_pass
         assert bool(fb["answer_text"])
+        if spec is not None:
+            ifb = fb["interactive_feedback"]
+            assert ifb is not None
+            assert ifb["is_correct"] is should_pass
+            if not should_pass:
+                assert fb["explanation"]
+                if ifb["evaluation_mode"] == "ordered":
+                    assert any(not item["is_correct"] for item in ifb["items"])
+                else:
+                    assert len(ifb["wrong_picks"]) > 0 or len(ifb["missing_expected"]) > 0
         assert fb["added_to_retry_queue"] is (not should_pass)
         curr = fb["session"]
 
@@ -1126,6 +1138,11 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
             payload = {"session_id": curr["id"], "question_id": qid, "interactive_answers": placed}
         fb = client.post("/api/learning/answer", headers=STUDENT_A, json=payload).json()
         assert fb["is_correct"] is should_pass
+        if not should_pass and spec is not None:
+            assert fb["interactive_feedback"] is not None
+            assert fb["interactive_feedback"]["is_correct"] is False
+            assert fb["explanation"]
+            assert fb["answer_text"]
         curr = fb["session"]
 
     assert curr["current_batch"] == 1

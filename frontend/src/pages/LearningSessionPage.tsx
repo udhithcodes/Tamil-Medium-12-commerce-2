@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Lightbulb,
   Loader2,
   Lock,
   RefreshCw,
@@ -39,6 +40,7 @@ export const LearningSessionPage: React.FC = () => {
   const [placedChips, setPlacedChips] = useState<Record<number, Interactive2MChipOption | null>>({});
   const [selectedChip, setSelectedChip] = useState<Interactive2MChipOption | null>(null);
   const [activeBlankIdx, setActiveBlankIdx] = useState<number | null>(null);
+  const [showHint, setShowHint] = useState<boolean>(false);
   const [revealedAnswer, setRevealedAnswer] = useState<boolean>(false);
   const [revealedAnswerText, setRevealedAnswerText] = useState<string | null>(null);
   const [loadingReveal, setLoadingReveal] = useState<boolean>(false);
@@ -183,6 +185,7 @@ export const LearningSessionPage: React.FC = () => {
     setPlacedChips({});
     setSelectedChip(null);
     setActiveBlankIdx(null);
+    setShowHint(false);
     setRevealedAnswer(false);
     setRevealedAnswerText(null);
     setError(null);
@@ -312,11 +315,10 @@ export const LearningSessionPage: React.FC = () => {
               </p>
             </div>
             <span
-              className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${
-                activeRoundSummary.wrong_in_round > 0
-                  ? 'bg-red-100 text-red-800'
-                  : 'bg-emerald-100 text-emerald-800'
-              }`}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${activeRoundSummary.wrong_in_round > 0
+                ? 'bg-red-100 text-red-800'
+                : 'bg-emerald-100 text-emerald-800'
+                }`}
             >
               {activeRoundSummary.wrong_in_round > 0
                 ? `${activeRoundSummary.wrong_in_round} Incorrect to Repeat`
@@ -379,11 +381,10 @@ export const LearningSessionPage: React.FC = () => {
 
           <button
             onClick={() => void handleContinueFromRoundSummary()}
-            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-white text-sm font-bold ${
-              activeRoundSummary.wrong_in_round > 0
-                ? 'bg-red-600 hover:bg-red-700'
-                : 'bg-emerald-600 hover:bg-emerald-700'
-            }`}
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-white text-sm font-bold ${activeRoundSummary.wrong_in_round > 0
+              ? 'bg-red-600 hover:bg-red-700'
+              : 'bg-emerald-600 hover:bg-emerald-700'
+              }`}
           >
             {activeRoundSummary.session_completed ? (
               <>
@@ -427,11 +428,10 @@ export const LearningSessionPage: React.FC = () => {
               </p>
             </div>
             <span
-              className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${
-                activeBatchSummary.has_retry_questions
-                  ? 'bg-red-100 text-red-800'
-                  : 'bg-emerald-100 text-emerald-800'
-              }`}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${activeBatchSummary.has_retry_questions
+                ? 'bg-red-100 text-red-800'
+                : 'bg-emerald-100 text-emerald-800'
+                }`}
             >
               {activeBatchSummary.has_retry_questions
                 ? `${activeBatchSummary.retry_count} Question(s) Need Re-Test`
@@ -477,11 +477,10 @@ export const LearningSessionPage: React.FC = () => {
             {activeBatchSummary.items.map((item) => (
               <div
                 key={item.question_id}
-                className={`rounded-xl border-2 p-4 space-y-2.5 ${
-                  item.is_correct
-                    ? 'border-emerald-200 bg-emerald-50/40'
-                    : 'border-red-200 bg-red-50/50'
-                }`}
+                className={`rounded-xl border-2 p-4 space-y-2.5 ${item.is_correct
+                  ? 'border-emerald-200 bg-emerald-50/40'
+                  : 'border-red-200 bg-red-50/50'
+                  }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
@@ -500,11 +499,10 @@ export const LearningSessionPage: React.FC = () => {
                     </div>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${
-                      item.is_correct
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-red-100 text-red-800'
-                    }`}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${item.is_correct
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-red-100 text-red-800'
+                      }`}
                   >
                     {item.is_correct ? (
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -524,11 +522,10 @@ export const LearningSessionPage: React.FC = () => {
                     {item.points.map((pt) => (
                       <div
                         key={pt.point_index}
-                        className={`text-xs px-2.5 py-1.5 rounded-lg border flex items-start gap-2 ${
-                          pt.status === 'yes'
-                            ? 'bg-white border-emerald-200 text-emerald-950'
-                            : 'bg-red-100/70 border-red-300 text-red-950 font-medium'
-                        }`}
+                        className={`text-xs px-2.5 py-1.5 rounded-lg border flex items-start gap-2 ${pt.status === 'yes'
+                          ? 'bg-white border-emerald-200 text-emerald-950'
+                          : 'bg-red-100/70 border-red-300 text-red-950 font-medium'
+                          }`}
                       >
                         {pt.status === 'yes' ? (
                           <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
@@ -548,11 +545,10 @@ export const LearningSessionPage: React.FC = () => {
 
           <button
             onClick={handleContinueFromBatchSummary}
-            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-white text-sm font-bold ${
-              activeBatchSummary.has_retry_questions
-                ? 'bg-red-600 hover:bg-red-700'
-                : 'bg-navy-900 hover:bg-navy-800'
-            }`}
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-white text-sm font-bold ${activeBatchSummary.has_retry_questions
+              ? 'bg-red-600 hover:bg-red-700'
+              : 'bg-navy-900 hover:bg-navy-800'
+              }`}
           >
             {activeBatchSummary.session_completed ? (
               <>
@@ -721,15 +717,14 @@ export const LearningSessionPage: React.FC = () => {
               return (
                 <div
                   key={qid}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                    done
-                      ? 'bg-emerald-50 border-emerald-400 text-emerald-800'
-                      : inRetry
-                        ? 'bg-red-50 border-red-400 text-red-700'
-                        : isCurrent
-                          ? 'bg-navy-800 border-navy-800 text-white'
-                          : 'bg-slate-50 border-slate-200 text-slate-600'
-                  }`}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${done
+                    ? 'bg-emerald-50 border-emerald-400 text-emerald-800'
+                    : inRetry
+                      ? 'bg-red-50 border-red-400 text-red-700'
+                      : isCurrent
+                        ? 'bg-navy-800 border-navy-800 text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-600'
+                    }`}
                 >
                   {done ? (
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -836,26 +831,24 @@ export const LearningSessionPage: React.FC = () => {
                   type="button"
                   disabled={Boolean(feedback)}
                   onClick={() => setSelectedOption(opt.key)}
-                  className={`w-full text-left p-4 rounded-xl border-2 transition-all flex items-start gap-3 ${
-                    showCorrect
-                      ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                      : showWrong
-                        ? 'border-red-500 bg-red-50 text-red-950'
-                        : isSelected
-                          ? 'border-navy-700 bg-navy-50 text-navy-950'
-                          : 'border-slate-200 hover:border-navy-300 bg-white'
-                  }`}
+                  className={`w-full text-left p-4 rounded-xl border-2 transition-all flex items-start gap-3 ${showCorrect
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                    : showWrong
+                      ? 'border-red-500 bg-red-50 text-red-950'
+                      : isSelected
+                        ? 'border-navy-700 bg-navy-50 text-navy-950'
+                        : 'border-slate-200 hover:border-navy-300 bg-white'
+                    }`}
                 >
                   <span
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm shrink-0 ${
-                      showCorrect
-                        ? 'bg-emerald-600 text-white'
-                        : showWrong
-                          ? 'bg-red-600 text-white'
-                          : isSelected
-                            ? 'bg-navy-800 text-white'
-                            : 'bg-slate-100 text-slate-700'
-                    }`}
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm shrink-0 ${showCorrect
+                      ? 'bg-emerald-600 text-white'
+                      : showWrong
+                        ? 'bg-red-600 text-white'
+                        : isSelected
+                          ? 'bg-navy-800 text-white'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
                   >
                     {opt.display_key || opt.key}
                   </span>
@@ -906,6 +899,15 @@ export const LearningSessionPage: React.FC = () => {
                   const bIdx = seg.blank_index ?? 0;
                   const placed = placedChips[bIdx];
                   const isTarget = activeBlankIdx === bIdx;
+                  const iFb = feedback?.interactive_feedback;
+                  const placedNorm = placed?.text.trim().replace(/\s+/g, ' ') || '';
+                  const slotCorrect = feedback
+                    ? iFb?.evaluation_mode === 'ordered'
+                      ? Boolean(iFb.items?.find((it) => it.blank_number === bIdx + 1)?.is_correct)
+                      : iFb?.evaluation_mode === 'unordered'
+                        ? Boolean(placedNorm && iFb.correct_picks?.includes(placedNorm))
+                        : feedback.is_correct
+                    : false;
                   return (
                     <div key={bIdx} className="flex items-center gap-3">
                       <span className="w-6 h-6 rounded-lg bg-navy-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
@@ -918,7 +920,7 @@ export const LearningSessionPage: React.FC = () => {
                         aria-label={`Blank ${bIdx + 1}${placed ? `: ${placed.text} (click to remove)` : ' (empty)'}`}
                         className={`flex-1 min-h-[44px] px-4 py-2 rounded-xl border-2 text-left text-sm sm:text-base font-semibold transition-all flex items-center justify-between gap-2 ${
                           feedback
-                            ? feedback.is_correct
+                            ? slotCorrect
                               ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                               : 'border-red-400 bg-red-50 text-red-950'
                             : placed
@@ -952,6 +954,12 @@ export const LearningSessionPage: React.FC = () => {
                   const bIdx = seg.blank_index ?? 0;
                   const placed = placedChips[bIdx];
                   const isTarget = activeBlankIdx === bIdx;
+                  const iFb = feedback?.interactive_feedback;
+                  const slotCorrect = feedback
+                    ? iFb?.evaluation_mode === 'ordered'
+                      ? Boolean(iFb.items?.find((it) => it.blank_number === bIdx + 1)?.is_correct)
+                      : feedback.is_correct
+                    : false;
                   return (
                     <React.Fragment key={i}>
                       <button
@@ -961,7 +969,7 @@ export const LearningSessionPage: React.FC = () => {
                         aria-label={`Blank ${bIdx + 1}${placed ? `: ${placed.text} (click to remove)` : ' (empty)'}`}
                         className={`inline-flex items-center gap-1.5 align-middle min-w-[110px] max-w-full px-3 py-1 my-0.5 mx-1 rounded-lg border-2 text-sm sm:text-base font-bold transition-all ${
                           feedback
-                            ? feedback.is_correct
+                            ? slotCorrect
                               ? 'border-emerald-500 bg-emerald-100 text-emerald-950'
                               : 'border-red-400 bg-red-100 text-red-950'
                             : placed
@@ -1003,11 +1011,10 @@ export const LearningSessionPage: React.FC = () => {
                             key={chip.id}
                             type="button"
                             onClick={() => handleChipClick(chip)}
-                            className={`px-3.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-semibold transition-all ${
-                              isChosen
-                                ? 'border-navy-800 bg-navy-900 text-white shadow-md ring-2 ring-navy-300'
-                                : 'border-slate-300 bg-slate-50 hover:border-navy-500 hover:bg-navy-50 text-slate-800'
-                            }`}
+                            className={`px-3.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-semibold transition-all ${isChosen
+                              ? 'border-navy-800 bg-navy-900 text-white shadow-md ring-2 ring-navy-300'
+                              : 'border-slate-300 bg-slate-50 hover:border-navy-500 hover:bg-navy-50 text-slate-800'
+                              }`}
                           >
                             {chip.text}
                           </button>
@@ -1033,29 +1040,38 @@ export const LearningSessionPage: React.FC = () => {
                 </button>
               )}
 
-              <button
-                type="button"
-                disabled={loadingReveal}
-                onClick={() => void toggleRevealSourceAnswer()}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-navy-50 hover:bg-navy-100 text-navy-800 text-sm font-semibold border border-navy-200 disabled:opacity-60"
-              >
-                {loadingReveal ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : revealedAnswer ? (
-                  <EyeOff className="w-4 h-4" />
-                ) : (
-                  <Eye className="w-4 h-4" />
-                )}
-                {revealedAnswer ? 'Hide Source Answer' : 'Reveal Source Answer'}
-              </button>
+              {!feedback && interactiveSpec.hints && (
+                <button
+                  type="button"
+                  onClick={() => setShowHint((v) => !v)}
+                  className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold border transition-colors ${
+                    showHint
+                      ? 'bg-amber-100 border-amber-400 text-amber-950'
+                      : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+                  }`}
+                >
+                  <Lightbulb className="w-4 h-4 text-amber-600 shrink-0" />
+                  {showHint ? 'Hide Hint' : 'Show Hint'}
+                </button>
+              )}
             </div>
 
-            {revealedAnswer && revealedAnswerText && (
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5">
-                <div className="text-xs font-bold text-navy-800 mb-2">
-                  Source Study Material Answer:
+            {!feedback && showHint && interactiveSpec.hints && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 sm:p-5 space-y-2.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
+                  <Lightbulb className="w-4 h-4 text-amber-600 shrink-0" />
+                  Question Hint
                 </div>
-                <RichAnswerText text={revealedAnswerText} className="text-sm" />
+                <p className="text-xs sm:text-sm text-amber-950 font-medium">
+                  {interactiveSpec.hints.summary}
+                </p>
+                {interactiveSpec.hints.clues.length > 0 && (
+                  <ul className="space-y-1 text-xs text-amber-900 list-disc pl-5">
+                    {interactiveSpec.hints.clues.map((clue, ci) => (
+                      <li key={ci}>{clue}</li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
           </div>
@@ -1093,13 +1109,12 @@ export const LearningSessionPage: React.FC = () => {
                 return (
                   <div
                     key={idx}
-                    className={`rounded-xl border-2 p-3.5 sm:p-4 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                      status === 'yes'
-                        ? 'border-emerald-400 bg-emerald-50/70'
-                        : status === 'no'
-                          ? 'border-red-400 bg-red-50/70'
-                          : 'border-slate-200 bg-slate-50/50'
-                    }`}
+                    className={`rounded-xl border-2 p-3.5 sm:p-4 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${status === 'yes'
+                      ? 'border-emerald-400 bg-emerald-50/70'
+                      : status === 'no'
+                        ? 'border-red-400 bg-red-50/70'
+                        : 'border-slate-200 bg-slate-50/50'
+                      }`}
                   >
                     <div className="flex items-start gap-2.5 min-w-0 flex-1">
                       <span className="w-6 h-6 rounded-lg bg-navy-900 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
@@ -1117,11 +1132,10 @@ export const LearningSessionPage: React.FC = () => {
                         onClick={() =>
                           setPointChecks((prev) => ({ ...prev, [idx]: 'yes' }))
                         }
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border-2 transition-all ${
-                          status === 'yes'
-                            ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
-                            : 'bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50'
-                        } disabled:opacity-75`}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border-2 transition-all ${status === 'yes'
+                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+                          : 'bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                          } disabled:opacity-75`}
                       >
                         <Check className="w-3.5 h-3.5" />
                         Yes
@@ -1132,11 +1146,10 @@ export const LearningSessionPage: React.FC = () => {
                         onClick={() =>
                           setPointChecks((prev) => ({ ...prev, [idx]: 'no' }))
                         }
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border-2 transition-all ${
-                          status === 'no'
-                            ? 'bg-red-600 border-red-600 text-white shadow-sm'
-                            : 'bg-white border-red-300 text-red-700 hover:bg-red-50'
-                        } disabled:opacity-75`}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border-2 transition-all ${status === 'no'
+                          ? 'bg-red-600 border-red-600 text-white shadow-sm'
+                          : 'bg-white border-red-300 text-red-700 hover:bg-red-50'
+                          } disabled:opacity-75`}
                       >
                         <X className="w-3.5 h-3.5" />
                         No
@@ -1269,11 +1282,10 @@ export const LearningSessionPage: React.FC = () => {
         {/* Instant Feedback Panel (Green / Red) */}
         {feedback && (
           <div
-            className={`rounded-2xl border-2 p-5 space-y-4 ${
-              feedback.is_correct
-                ? 'bg-emerald-50 border-emerald-400'
-                : 'bg-red-50 border-red-400'
-            }`}
+            className={`rounded-2xl border-2 p-5 space-y-4 ${feedback.is_correct
+              ? 'bg-emerald-50 border-emerald-400'
+              : 'bg-red-50 border-red-400'
+              }`}
           >
             <div className="flex items-start gap-3">
               {feedback.is_correct ? (
@@ -1283,9 +1295,8 @@ export const LearningSessionPage: React.FC = () => {
               )}
               <div>
                 <h3
-                  className={`font-bold text-base ${
-                    feedback.is_correct ? 'text-emerald-900' : 'text-red-900'
-                  }`}
+                  className={`font-bold text-base ${feedback.is_correct ? 'text-emerald-900' : 'text-red-900'
+                    }`}
                 >
                   {feedback.is_correct ? 'Correct Answer!' : 'Incorrect Answer'}
                 </h3>
@@ -1305,10 +1316,93 @@ export const LearningSessionPage: React.FC = () => {
               </div>
             </div>
 
-            {feedback.explanation && (
-              <div className="text-sm text-slate-800 bg-white/80 rounded-xl p-3.5 border border-slate-200/70">
-                {feedback.explanation}
+            {!feedback.is_correct && feedback.interactive_feedback ? (
+              <div className="bg-white rounded-xl p-4 border border-red-200 space-y-3">
+                <div className="text-xs font-bold text-red-800">
+                  Mistake Breakdown (What Went Wrong):
+                </div>
+
+                {feedback.interactive_feedback.evaluation_mode === 'ordered' &&
+                  feedback.interactive_feedback.items && (
+                    <div className="space-y-2">
+                      {feedback.interactive_feedback.items.map((item) => (
+                        <div
+                          key={item.blank_number}
+                          className={`rounded-lg border px-3 py-2 text-xs sm:text-sm flex flex-wrap items-start justify-between gap-2 ${
+                            item.is_correct
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                              : 'bg-red-50 border-red-200 text-red-950'
+                          }`}
+                        >
+                          <div className="flex items-start gap-2 min-w-0 flex-1">
+                            {item.is_correct ? (
+                              <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            ) : (
+                              <X className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                            )}
+                            <div className="min-w-0 break-words">
+                              <span className="font-bold mr-1.5">Blank #{item.blank_number}:</span>
+                              {item.is_correct ? (
+                                <span>
+                                  Correct (<strong>{item.placed}</strong>)
+                                </span>
+                              ) : (
+                                <span>
+                                  You placed <strong className="line-through text-red-700">{item.placed}</strong>
+                                  {' → '}Correct answer:{' '}
+                                  <strong className="text-emerald-800">{item.expected}</strong>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                {feedback.interactive_feedback.evaluation_mode === 'unordered' && (
+                  <div className="space-y-2.5 text-xs sm:text-sm">
+                    {(feedback.interactive_feedback.wrong_picks?.length || 0) > 0 && (
+                      <div className="rounded-lg bg-red-50 border border-red-200 p-3 space-y-1">
+                        <div className="font-bold text-red-800">
+                          Wrong choice(s) you picked (not in the textbook answer):
+                        </div>
+                        <ul className="list-disc pl-5 text-red-900 space-y-0.5">
+                          {feedback.interactive_feedback.wrong_picks!.map((w, wi) => (
+                            <li key={wi}>{w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {(feedback.interactive_feedback.missing_expected?.length || 0) > 0 && (
+                      <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 space-y-1">
+                        <div className="font-bold text-emerald-800">
+                          Missing correct point(s) you should place instead:
+                        </div>
+                        <ul className="list-disc pl-5 text-emerald-950 space-y-0.5">
+                          {feedback.interactive_feedback.missing_expected!.map((m, mi) => (
+                            <li key={mi}>{m}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {(feedback.interactive_feedback.correct_picks?.length || 0) > 0 && (
+                      <div className="text-xs text-slate-600">
+                        Correctly chosen ({feedback.interactive_feedback.correct_picks!.length}):{' '}
+                        <span className="font-medium text-emerald-800">
+                          {feedback.interactive_feedback.correct_picks!.join(' • ')}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
+            ) : (
+              feedback.explanation && (
+                <div className="text-sm text-slate-800 bg-white/80 rounded-xl p-3.5 border border-slate-200/70">
+                  {feedback.explanation}
+                </div>
+              )
             )}
 
             {feedback.answer_text && (

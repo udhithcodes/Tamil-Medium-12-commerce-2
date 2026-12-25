@@ -18,12 +18,32 @@ export interface Interactive2MChipOption {
   text: string;
 }
 
+export interface Interactive2MHint {
+  summary: string;
+  clues: string[];
+}
+
 export interface Interactive2MSpec {
   template_kind: 'list' | 'sentence';
   evaluation_mode: 'ordered' | 'unordered';
   segments: Interactive2MBlankSegment[];
   blank_count: number;
   options: Interactive2MChipOption[];
+  hints?: Interactive2MHint;
+}
+
+export interface InteractiveFeedbackDetail {
+  evaluation_mode: 'ordered' | 'unordered';
+  is_correct: boolean;
+  items?: Array<{
+    blank_number: number;
+    placed: string;
+    expected: string;
+    is_correct: boolean;
+  }>;
+  correct_picks?: string[];
+  wrong_picks?: string[];
+  missing_expected?: string[];
 }
 
 export interface UserProfile {
@@ -243,6 +263,7 @@ export interface LearningAnswerFeedback {
   correct_answer: string | null;
   answer_text: string | null;
   explanation: string | null;
+  interactive_feedback?: InteractiveFeedbackDetail | null;
   added_to_retry_queue: boolean;
   batch_completed: number | null;
   batch_unlocked_next: boolean;

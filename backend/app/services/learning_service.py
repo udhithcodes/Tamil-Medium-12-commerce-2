@@ -38,6 +38,63 @@ def _norm_answer_token(val: str) -> str:
     return re.sub(r"\s+", " ", val.strip())
 
 
+def _first_tamil_cluster(text: str) -> str:
+    s = text.strip()
+    if not s:
+        return ""
+    out = [s[0]]
+    i = 1
+    while i < len(s) and ("\u0b82" <= s[i] <= "\u0bcd" or s[i] == "\u0bd7"):
+        out.append(s[i])
+        i += 1
+    return "".join(out)
+
+
+def _build_interactive_hints(
+    q: Question,
+    ch: Chapter | None,
+    interactive_spec: dict[str, Any],
+) -> dict[str, Any]:
+    """Builds non-spoilery Tamil & structural clues from verified textbook data."""
+    expected: list[str] = interactive_spec["expected_answers"]
+    ch_label = f"Chapter {ch.chapter_number} ({ch.tamil_title})" if ch else "Selected Chapter"
+    page_note = f" • PDF Page {q.source_page}" if q.source_page else ""
+
+    clues: list[str] = []
+    if interactive_spec["evaluation_mode"] == "unordered":
+        summary = (
+            f"{ch_label}{page_note} — Pick all {len(expected)} points that answer this question "
+            f"(any order works)."
+        )
+        # Keep clue order alphabetical so it does not imply blank ordering
+        for item in sorted(expected):
+            syl = _first_tamil_cluster(item)
+            wc = len(item.split())
+            prefix_clue = f'starts with "{syl}..."' if syl and len(item) > len(syl) + 1 else "check textbook phrase"
+            if wc > 1:
+                clues.append(f"Point ({wc} words): {prefix_clue}")
+            else:
+                clues.append(f"Key term ({len(item)} chars): {prefix_clue}")
+    else:
+        summary = (
+            f"{ch_label}{page_note} — Use the surrounding sentence context and clues below "
+            f"to fill each blank in order."
+        )
+        for idx, ans in enumerate(expected):
+            syl = _first_tamil_cluster(ans)
+            if syl and len(ans) > len(syl) + 1:
+                clues.append(f'Blank #{idx + 1}: starts with "{syl}..." ({len(ans)} chars)')
+            else:
+                clues.append(f"Blank #{idx + 1}: {len(ans)} characters")
+
+    if q.explanation:
+        exp_text = q.explanation.strip()
+        if exp_text and not any(ans in exp_text for ans in expected):
+            clues.append(f"Concept clue: {exp_text}")
+
+    return {"summary": summary, "clues": clues}
+
+
 def _normalize_interactive_answer_lines(raw_ans: str, question_type: str) -> tuple[list[str], bool]:
     """
     Cleans textbook answers for interactive blank generation while preserving exact wording.
@@ -399,6 +456,7 @@ def serialize_learning_question(
             "segments": interactive_spec["segments"],
             "blank_count": len(interactive_spec["expected_answers"]),
             "options": [{"id": f"chip_{idx}", "text": txt} for idx, txt in enumerate(raw_opts)],
+            "hints": _build_interactive_hints(q, ch, interactive_spec),
         }
 
     return {
@@ -1021,6 +1079,7 @@ def _submit_mcq_round_step(
         "correct_answer": question.correct_answer,
         "answer_text": question.answer_text,
         "explanation": explanation,
+        "interactive_feedback": None,
         "added_to_retry_queue": not is_correct,
         "batch_completed": None,
         "batch_unlocked_next": False,
@@ -1094,6 +1153,7 @@ def submit_learning_answer(
 
     stored_selected_answer = selected_answer
     interactive_feedback_explanation: str | None = None
+    interactive_feedback_detail: dict[str, Any] | None = None
     # Evaluate answer
     if interactive_answers is not None:
         spec = _build_interactive_2m_spec(db, question)
@@ -1104,9 +1164,63 @@ def submit_learning_answer(
         if len(cleaned_placed) != len(expected) or any(not x for x in cleaned_placed):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please fill all blank boxes before submitting.")
         if spec["evaluation_mode"] == "unordered":
-            is_correct = Counter(cleaned_placed) == Counter(_norm_answer_token(e) for e in expected)
+            exp_norms = [_norm_answer_token(e) for e in expected]
+            is_correct = Counter(cleaned_placed) == Counter(exp_norms)
+            rem_map = Counter(exp_norms)
+            correct_picks: list[str] = []
+            wrong_picks: list[str] = []
+            for p in cleaned_placed:
+                if rem_map[p] > 0:
+                    correct_picks.append(p)
+                    rem_map[p] -= 1
+                else:
+                    wrong_picks.append(p)
+            missing_counts = Counter(exp_norms) - Counter(correct_picks)
+            missing_expected: list[str] = []
+            for e in expected:
+                en = _norm_answer_token(e)
+                if missing_counts[en] > 0:
+                    missing_expected.append(e)
+                    missing_counts[en] -= 1
+            interactive_feedback_detail = {
+                "evaluation_mode": "unordered",
+                "is_correct": is_correct,
+                "correct_picks": correct_picks,
+                "wrong_picks": wrong_picks,
+                "missing_expected": missing_expected,
+            }
+            if not is_correct:
+                parts: list[str] = []
+                if wrong_picks:
+                    parts.append("Wrong choices selected: " + ", ".join(f'"{w}"' for w in wrong_picks))
+                if missing_expected:
+                    parts.append("Missing correct points: " + ", ".join(f'"{m}"' for m in missing_expected))
+                interactive_feedback_explanation = " • ".join(parts)
         else:
-            is_correct = all(a == _norm_answer_token(e) for a, e in zip(cleaned_placed, expected))
+            blank_items = []
+            mistakes = []
+            for idx, (placed_val, exp_val) in enumerate(zip(cleaned_placed, expected)):
+                matched = placed_val == _norm_answer_token(exp_val)
+                blank_items.append(
+                    {
+                        "blank_number": idx + 1,
+                        "placed": placed_val,
+                        "expected": exp_val,
+                        "is_correct": matched,
+                    }
+                )
+                if not matched:
+                    mistakes.append(f'Blank #{idx + 1}: placed "{placed_val}", should be "{exp_val}"')
+            is_correct = len(mistakes) == 0
+            interactive_feedback_detail = {
+                "evaluation_mode": "ordered",
+                "is_correct": is_correct,
+                "items": blank_items,
+            }
+            if not is_correct:
+                interactive_feedback_explanation = (
+                    f"{len(mistakes)} of {len(expected)} blank(s) incorrect — " + "; ".join(mistakes)
+                )
         stored_selected_answer = json.dumps(
             {
                 "mode": "interactive_2m",
@@ -1116,10 +1230,6 @@ def submit_learning_answer(
             },
             ensure_ascii=False,
         )
-        if not is_correct:
-            interactive_feedback_explanation = "Expected blanks: " + ", ".join(
-                f"#{i + 1}: {val}" for i, val in enumerate(expected)
-            )
     elif point_checks is not None and len(point_checks) > 0:
         yes_count = sum(1 for p in point_checks if p.status == "yes")
         no_count = sum(1 for p in point_checks if p.status == "no")
@@ -1261,7 +1371,7 @@ def submit_learning_answer(
     )
 
     # Feedback payload — correct answer ALWAYS shown in Learning Mode
-    explanation = question.explanation or interactive_feedback_explanation
+    explanation = interactive_feedback_explanation or question.explanation
     if not is_correct and question.question_type == "mcq" and question.correct_answer:
         ordered_opts = _get_ordered_mcq_options(
             question,
@@ -1283,6 +1393,7 @@ def submit_learning_answer(
         "correct_answer": question.correct_answer,
         "answer_text": question.answer_text,
         "explanation": explanation,
+        "interactive_feedback": interactive_feedback_detail,
         "added_to_retry_queue": not is_correct,
         "batch_completed": batch_completed_number,
         "batch_unlocked_next": batch_unlocked_next,
