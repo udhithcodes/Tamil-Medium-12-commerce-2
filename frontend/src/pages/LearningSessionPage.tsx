@@ -18,6 +18,7 @@ import {
 import { apiRequest } from '../services/api';
 import { RichAnswerText } from '../components/RichAnswerText';
 import type {
+  Interactive2MChipOption,
   LearningAnswerFeedback,
   LearningBatchSummary,
   LearningRoundSummary,
@@ -35,6 +36,9 @@ export const LearningSessionPage: React.FC = () => {
   const [selectedOption, setSelectedOption] = useState<string>('');
   const [descriptiveInput, setDescriptiveInput] = useState<string>('');
   const [pointChecks, setPointChecks] = useState<Record<number, 'yes' | 'no'>>({});
+  const [placedChips, setPlacedChips] = useState<Record<number, Interactive2MChipOption | null>>({});
+  const [selectedChip, setSelectedChip] = useState<Interactive2MChipOption | null>(null);
+  const [activeBlankIdx, setActiveBlankIdx] = useState<number | null>(null);
   const [revealedAnswer, setRevealedAnswer] = useState<boolean>(false);
   const [revealedAnswerText, setRevealedAnswerText] = useState<string | null>(null);
   const [loadingReveal, setLoadingReveal] = useState<boolean>(false);
@@ -67,6 +71,7 @@ export const LearningSessionPage: React.FC = () => {
               setSelectedOption(parsed.selectedOption || '');
               setDescriptiveInput(parsed.descriptiveInput || '');
               setPointChecks(parsed.pointChecks || {});
+              setPlacedChips(parsed.placedChips || {});
             }
           }
         } catch {
@@ -89,23 +94,41 @@ export const LearningSessionPage: React.FC = () => {
           selectedOption,
           descriptiveInput,
           pointChecks,
+          placedChips,
         })
       );
     } catch {
       // ignore
     }
-  }, [currentQ, selectedOption, descriptiveInput, pointChecks, draftKey]);
+  }, [currentQ, selectedOption, descriptiveInput, pointChecks, placedChips, draftKey]);
 
   const submitAnswer = async (selfAssessedCorrect?: boolean) => {
     if (!session || !currentQ) return;
     const isMcq = currentQ.question_type === 'mcq';
+    const interactiveSpec = currentQ.interactive_2m || null;
+    const isInteractive2M = Boolean(interactiveSpec && interactiveSpec.blank_count > 0);
     const isPointCheck =
+      !isInteractive2M &&
       (currentQ.question_type === 'very_short' || currentQ.question_type === 'short') &&
       (currentQ.answer_points?.length || 0) > 0;
 
     if (isMcq && !selectedOption) {
       setError('Please select an answer option.');
       return;
+    }
+
+    let interactiveAnswers: string[] | undefined;
+    if (isInteractive2M && interactiveSpec) {
+      const placedArr: string[] = [];
+      for (let i = 0; i < interactiveSpec.blank_count; i++) {
+        const chip = placedChips[i];
+        if (!chip || !chip.text.trim()) {
+          setError(`Please place an answer into Blank #${i + 1}.`);
+          return;
+        }
+        placedArr.push(chip.text);
+      }
+      interactiveAnswers = placedArr;
     }
 
     let formattedPointChecks: Array<{ point_index: number; point_text: string; status: 'yes' | 'no' }> | undefined;
@@ -124,7 +147,7 @@ export const LearningSessionPage: React.FC = () => {
 
     const answerVal = isMcq
       ? selectedOption
-      : isPointCheck
+      : isPointCheck || isInteractive2M
         ? ''
         : descriptiveInput || '(Self-reviewed with source answer)';
 
@@ -137,8 +160,9 @@ export const LearningSessionPage: React.FC = () => {
           session_id: session.id,
           question_id: currentQ.id,
           selected_answer: answerVal,
-          self_assessed_correct: isPointCheck ? undefined : selfAssessedCorrect,
+          self_assessed_correct: isPointCheck || isInteractive2M ? undefined : selfAssessedCorrect,
           point_checks: formattedPointChecks,
+          interactive_answers: interactiveAnswers,
           expected_version: session.version,
         }),
       });
@@ -156,6 +180,9 @@ export const LearningSessionPage: React.FC = () => {
     setSelectedOption('');
     setDescriptiveInput('');
     setPointChecks({});
+    setPlacedChips({});
+    setSelectedChip(null);
+    setActiveBlankIdx(null);
     setRevealedAnswer(false);
     setRevealedAnswerText(null);
     setError(null);
@@ -559,13 +586,52 @@ export const LearningSessionPage: React.FC = () => {
   }
 
   const isMcq = currentQ.question_type === 'mcq';
+  const interactiveSpec = currentQ.interactive_2m || null;
+  const isInteractive2M = Boolean(interactiveSpec && interactiveSpec.blank_count > 0);
   const answerPoints = currentQ.answer_points || [];
   const isPointChecklist =
+    !isInteractive2M &&
     (currentQ.question_type === 'very_short' || currentQ.question_type === 'short') &&
     answerPoints.length > 0;
   const yesTickCount = answerPoints.filter((_, idx) => pointChecks[idx] === 'yes').length;
   const noTickCount = answerPoints.filter((_, idx) => pointChecks[idx] === 'no').length;
   const remainingPointsToTick = answerPoints.length - yesTickCount - noTickCount;
+
+  const usedChipIds = new Set(
+    Object.values(placedChips)
+      .filter((c): c is Interactive2MChipOption => Boolean(c))
+      .map((c) => c.id)
+  );
+  const filledBlanksCount = interactiveSpec
+    ? Array.from({ length: interactiveSpec.blank_count }).filter((_, idx) => Boolean(placedChips[idx])).length
+    : 0;
+  const allInteractiveBlanksFilled = interactiveSpec ? filledBlanksCount === interactiveSpec.blank_count : false;
+
+  const handleChipClick = (chip: Interactive2MChipOption) => {
+    if (feedback) return;
+    if (activeBlankIdx !== null) {
+      setPlacedChips((prev) => ({ ...prev, [activeBlankIdx]: chip }));
+      setActiveBlankIdx(null);
+      setSelectedChip(null);
+      return;
+    }
+    setSelectedChip((prev) => (prev?.id === chip.id ? null : chip));
+  };
+
+  const handleBlankClick = (blankIdx: number) => {
+    if (feedback) return;
+    if (selectedChip) {
+      setPlacedChips((prev) => ({ ...prev, [blankIdx]: selectedChip }));
+      setSelectedChip(null);
+      setActiveBlankIdx(null);
+      return;
+    }
+    if (placedChips[blankIdx]) {
+      setPlacedChips((prev) => ({ ...prev, [blankIdx]: null }));
+      return;
+    }
+    setActiveBlankIdx((prev) => (prev === blankIdx ? null : blankIdx));
+  };
 
   const typeInfo = QUESTION_TYPE_LABELS[currentQ.question_type];
   const displaySession = feedback ? feedback.session : session;
@@ -791,7 +857,7 @@ export const LearningSessionPage: React.FC = () => {
                             : 'bg-slate-100 text-slate-700'
                     }`}
                   >
-                    {opt.key}
+                    {opt.display_key || opt.key}
                   </span>
                   <span className="pt-1 text-sm sm:text-base font-medium break-words min-w-0">
                     {opt.text}
@@ -799,6 +865,199 @@ export const LearningSessionPage: React.FC = () => {
                 </button>
               );
             })}
+          </div>
+        )}
+
+        {/* Interactive W3Schools-Style Click-to-Place 2-Mark Questions */}
+        {isInteractive2M && interactiveSpec && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-navy-50/80 border border-navy-100 rounded-xl px-3.5 py-2.5">
+              <div>
+                <div className="text-xs sm:text-sm font-bold text-navy-900">
+                  Complete the Answer ({interactiveSpec.blank_count} Blanks)
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  {selectedChip
+                    ? `Selected "${selectedChip.text}" — now tap an empty box below to place it.`
+                    : activeBlankIdx !== null
+                      ? `Blank #${activeBlankIdx + 1} selected — tap an option below to fill it.`
+                      : 'Tap an option below and tap a blank box above to place it (tap a filled box to remove).'}
+                </div>
+              </div>
+              {filledBlanksCount > 0 && !feedback && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlacedChips({});
+                    setSelectedChip(null);
+                    setActiveBlankIdx(null);
+                  }}
+                  className="text-xs font-semibold text-slate-600 hover:text-red-600 underline shrink-0"
+                >
+                  Clear All
+                </button>
+              )}
+            </div>
+
+            {/* Answer Blank Area */}
+            {interactiveSpec.template_kind === 'list' ? (
+              <div className="space-y-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5">
+                {interactiveSpec.segments.map((seg) => {
+                  const bIdx = seg.blank_index ?? 0;
+                  const placed = placedChips[bIdx];
+                  const isTarget = activeBlankIdx === bIdx;
+                  return (
+                    <div key={bIdx} className="flex items-center gap-3">
+                      <span className="w-6 h-6 rounded-lg bg-navy-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                        {bIdx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={Boolean(feedback)}
+                        onClick={() => handleBlankClick(bIdx)}
+                        aria-label={`Blank ${bIdx + 1}${placed ? `: ${placed.text} (click to remove)` : ' (empty)'}`}
+                        className={`flex-1 min-h-[44px] px-4 py-2 rounded-xl border-2 text-left text-sm sm:text-base font-semibold transition-all flex items-center justify-between gap-2 ${
+                          feedback
+                            ? feedback.is_correct
+                              ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                              : 'border-red-400 bg-red-50 text-red-950'
+                            : placed
+                              ? 'border-navy-600 bg-white text-navy-950 shadow-sm hover:border-red-400'
+                              : isTarget || selectedChip
+                                ? 'border-amber-500 border-dashed bg-amber-50/70 text-amber-800 animate-pulse'
+                                : 'border-navy-300 border-dashed bg-white text-slate-400 hover:border-navy-500'
+                        }`}
+                      >
+                        <span className="break-words min-w-0">
+                          {placed ? placed.text : `Click to place Answer #${bIdx + 1}`}
+                        </span>
+                        {placed && !feedback && (
+                          <X className="w-4 h-4 text-slate-400 hover:text-red-600 shrink-0" />
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-6 text-sm sm:text-lg leading-[2.5] text-slate-900">
+                {interactiveSpec.segments.map((seg, i) => {
+                  if (seg.type === 'text') {
+                    return (
+                      <span key={i} className="break-words">
+                        {seg.content}{' '}
+                      </span>
+                    );
+                  }
+                  const bIdx = seg.blank_index ?? 0;
+                  const placed = placedChips[bIdx];
+                  const isTarget = activeBlankIdx === bIdx;
+                  return (
+                    <React.Fragment key={i}>
+                      <button
+                        type="button"
+                        disabled={Boolean(feedback)}
+                        onClick={() => handleBlankClick(bIdx)}
+                        aria-label={`Blank ${bIdx + 1}${placed ? `: ${placed.text} (click to remove)` : ' (empty)'}`}
+                        className={`inline-flex items-center gap-1.5 align-middle min-w-[110px] max-w-full px-3 py-1 my-0.5 mx-1 rounded-lg border-2 text-sm sm:text-base font-bold transition-all ${
+                          feedback
+                            ? feedback.is_correct
+                              ? 'border-emerald-500 bg-emerald-100 text-emerald-950'
+                              : 'border-red-400 bg-red-100 text-red-950'
+                            : placed
+                              ? 'border-navy-600 bg-navy-100 text-navy-950 shadow-sm hover:border-red-400'
+                              : isTarget || selectedChip
+                                ? 'border-amber-500 border-dashed bg-amber-50 text-amber-800'
+                                : 'border-navy-300 border-dashed bg-white text-slate-400 hover:border-navy-500'
+                        }`}
+                      >
+                        <span className="break-words">
+                          {placed ? placed.text : `Blank ${bIdx + 1}`}
+                        </span>
+                        {placed && !feedback && <X className="w-3.5 h-3.5 text-navy-700 shrink-0" />}
+                      </button>{' '}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Available Answer Options Pool Below */}
+            {!feedback && (
+              <div className="space-y-2.5">
+                <div className="text-xs font-bold uppercase tracking-wide text-slate-600">
+                  Available Answer Options ({interactiveSpec.options.length - usedChipIds.size} available)
+                </div>
+                <div className="flex flex-wrap gap-2.5 p-3.5 sm:p-4 rounded-xl border border-slate-200 bg-white min-h-[60px] items-center">
+                  {interactiveSpec.options.filter((opt) => !usedChipIds.has(opt.id)).length === 0 ? (
+                    <span className="text-xs text-slate-500">
+                      All options placed above — tap any filled blank to remove or swap.
+                    </span>
+                  ) : (
+                    interactiveSpec.options
+                      .filter((opt) => !usedChipIds.has(opt.id))
+                      .map((chip) => {
+                        const isChosen = selectedChip?.id === chip.id;
+                        return (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            onClick={() => handleChipClick(chip)}
+                            className={`px-3.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-semibold transition-all ${
+                              isChosen
+                                ? 'border-navy-800 bg-navy-900 text-white shadow-md ring-2 ring-navy-300'
+                                : 'border-slate-300 bg-slate-50 hover:border-navy-500 hover:bg-navy-50 text-slate-800'
+                            }`}
+                          >
+                            {chip.text}
+                          </button>
+                        );
+                      })
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {!feedback && (
+                <button
+                  type="button"
+                  disabled={submitting || !allInteractiveBlanksFilled}
+                  onClick={() => void submitAnswer()}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-navy-800 hover:bg-navy-700 text-white font-semibold text-sm disabled:opacity-50"
+                >
+                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {allInteractiveBlanksFilled
+                    ? 'Submit Answer'
+                    : `Place Answers in All Blanks (${interactiveSpec.blank_count - filledBlanksCount} Left)`}
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={loadingReveal}
+                onClick={() => void toggleRevealSourceAnswer()}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-navy-50 hover:bg-navy-100 text-navy-800 text-sm font-semibold border border-navy-200 disabled:opacity-60"
+              >
+                {loadingReveal ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : revealedAnswer ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+                {revealedAnswer ? 'Hide Source Answer' : 'Reveal Source Answer'}
+              </button>
+            </div>
+
+            {revealedAnswer && revealedAnswerText && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5">
+                <div className="text-xs font-bold text-navy-800 mb-2">
+                  Source Study Material Answer:
+                </div>
+                <RichAnswerText text={revealedAnswerText} className="text-sm" />
+              </div>
+            )}
           </div>
         )}
 
@@ -933,8 +1192,8 @@ export const LearningSessionPage: React.FC = () => {
           </div>
         )}
 
-        {/* 5-Mark Long Answer (and fallback) Descriptive Interface */}
-        {!isMcq && !isPointChecklist && (
+        {/* 5-Mark Long Answer (and fallback ordinary descriptive) Interface */}
+        {!isMcq && !isPointChecklist && !isInteractive2M && (
           <div className="space-y-4">
             <textarea
               value={descriptiveInput}

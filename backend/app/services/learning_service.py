@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import random
 import re
+from collections import Counter
 from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy import or_, select
@@ -12,6 +13,179 @@ from app.models.entities import Chapter, LearningAttempt, LearningSession, Quest
 from app.schemas.dto import LearningPointCheck
 
 BATCH_SIZE = 5
+VALID_SHUFFLE_MODES = ("original", "mix_questions", "mix_options", "mix_both")
+_TAMIL_DISPLAY_KEYS = ["அ", "ஆ", "இ", "ஈ", "உ", "ஊ"]
+_TAMIL_STOPWORDS = {
+    "ஒரு", "மற்றும்", "என்பது", "ஆகும்", "எனப்படும்", "எனப்படுவர்", "எனலாம்", "என்று",
+    "குறிக்கிறது", "குறிக்கும்", "உள்ள", "உடைய", "போன்ற", "அல்லது", "இதன்", "இவை",
+    "இது", "இவர்", "அவர்", "கொண்ட", "மூலம்", "செய்யும்", "செய்து", "செய்ய", "படும்",
+    "ஆகிய", "ஆகியவை", "அதன்", "தன்", "தம்", "பிற", "மற்ற", "எந்த", "அனைத்து",
+    "பெறும்", "கொண்டு", "இருக்கும்", "பற்றி", "கொள்ள", "வகை", "கூறுகிறது", "ஆவார்",
+    "அழைக்கப்படுகிறது", "அழைக்கப்படுகிறார்கள்", "உள்ளன", "வரும்", "தரும்", "செயல்முறை",
+    "முறை", "செயல்படும்", "நடைபெறும்", "பயன்படுத்தப்படும்", "ஏற்படும்", "உருவாக்கப்பட்ட",
+    "அடிப்படையில்", "பொறுத்து", "செய்வதற்கான", "விடாதீர்கள்", "போகும்",
+}
+
+
+def _strip_edge_punct(token: str) -> tuple[str, str, str]:
+    m = re.match(r"^([.,;:!?()\[\]\"'•–—\-]*)(.*?)([.,;:!?()\[\]\"'•–—\-]*)$", token)
+    if not m:
+        return "", token, ""
+    return m.group(1), m.group(2), m.group(3)
+
+
+def _norm_answer_token(val: str) -> str:
+    return re.sub(r"\s+", " ", val.strip())
+
+
+def _get_distractor_pools(db: Session) -> tuple[list[str], list[str]]:
+    """Collects verified real Tamil list items & keywords from 2-mark questions for authentic distractors."""
+    rows = db.scalars(
+        select(Question.answer_text).where(
+            Question.question_type == "very_short",
+            Question.is_published.is_(True),
+            Question.is_verified.is_(True),
+        )
+    ).all()
+    list_pool: list[str] = []
+    word_pool: list[str] = []
+    seen_list: set[str] = set()
+    seen_words: set[str] = set()
+
+    for ans in rows:
+        if not ans:
+            continue
+        lines = [re.sub(r"^[•*▪►\-\s]+", "", l).strip() for l in ans.splitlines() if l.strip()]
+        if 3 <= len(lines) <= 5 and all(len(l) <= 45 for l in lines):
+            for l in lines:
+                if len(l) >= 3 and l not in seen_list:
+                    seen_list.add(l)
+                    list_pool.append(l)
+        else:
+            for tok in " ".join(lines).split():
+                _, core, _ = _strip_edge_punct(tok)
+                if len(core) >= 5 and core not in _TAMIL_STOPWORDS and core not in seen_words and "•" not in core:
+                    seen_words.add(core)
+                    word_pool.append(core)
+    return list_pool, word_pool
+
+
+def _build_interactive_2m_spec(
+    db: Session,
+    q: Question,
+    distractor_pools: tuple[list[str], list[str]] | None = None,
+) -> dict[str, Any] | None:
+    """
+    Converts suitable 2-mark (`very_short`) questions into W3Schools-style
+    click-to-select & click-to-place blanks while letting very short 1-word items
+    gracefully fall back to the ordinary descriptive input interface.
+    """
+    if q.question_type != "very_short" or not q.answer_text or not q.answer_text.strip():
+        return None
+
+    ans = q.answer_text.strip()
+    lines = [re.sub(r"^[•*▪►\-\s]+", "", l).strip() for l in ans.splitlines() if l.strip()]
+    if not lines:
+        return None
+
+    if distractor_pools is None:
+        distractor_pools = _get_distractor_pools(db)
+    list_pool, word_pool = distractor_pools
+    rng = random.Random(f"i2m_dist:{q.id}")
+
+    # Mode 1: Bulleted multi-item lists (3 to 5 distinct points -> unordered blank slots)
+    if 3 <= len(lines) <= 5 and all(len(l) <= 65 for l in lines):
+        expected = lines
+        segments = [{"type": "list_item", "blank_index": i} for i in range(len(lines))]
+        used_norm = {_norm_answer_token(x) for x in expected}
+        q_norm = _norm_answer_token(q.question_text or "")
+        candidates = [d for d in list_pool if _norm_answer_token(d) not in used_norm and d not in q_norm]
+        rng.shuffle(candidates)
+        distractors = candidates[:2]
+        return {
+            "template_kind": "list",
+            "evaluation_mode": "unordered",
+            "segments": segments,
+            "expected_answers": expected,
+            "raw_options": expected + distractors,
+        }
+
+    # Mode 2: Definition / sentence fill-in-the-blank (2-3 blanks selected from key terms)
+    text = " ".join(lines)
+    words = [w for w in text.split(" ") if w]
+    q_words = {_strip_edge_punct(qw)[1] for qw in (q.question_text or "").split()}
+
+    candidates_scored: list[tuple[int, int, str]] = []
+    for wi, tok in enumerate(words):
+        _, core, _ = _strip_edge_punct(tok)
+        if len(core) >= 4 and core not in _TAMIL_STOPWORDS and core not in q_words and not core.startswith("-"):
+            candidates_scored.append((len(core), wi, core))
+
+    # Prefer longer meaningful terms while maintaining at least 2-word spacing
+    candidates_scored.sort(key=lambda item: (-item[0], item[1]))
+    desired_blanks = 3 if len(words) >= 12 else 2
+    selected: list[tuple[int, str]] = []
+    for _, wi, core in candidates_scored:
+        if all(abs(wi - sel_wi) >= 2 and core != sel_core for sel_wi, sel_core in selected):
+            selected.append((wi, core))
+        if len(selected) >= desired_blanks:
+            break
+
+    if len(selected) < 2:
+        return None
+
+    selected.sort(key=lambda x: x[0])
+    chosen_map = {wi: (b_idx, core) for b_idx, (wi, core) in enumerate(selected)}
+    expected = [core for _, core in selected]
+
+    segments: list[dict[str, Any]] = []
+    buf: list[str] = []
+    for wi, tok in enumerate(words):
+        if wi in chosen_map:
+            b_idx, _ = chosen_map[wi]
+            pre, _, suf = _strip_edge_punct(tok)
+            if pre:
+                buf.append(pre)
+            if buf:
+                segments.append({"type": "text", "content": " ".join(buf)})
+                buf = []
+            segments.append({"type": "blank", "blank_index": b_idx})
+            if suf:
+                buf.append(suf)
+        else:
+            buf.append(tok)
+    if buf:
+        segments.append({"type": "text", "content": " ".join(buf)})
+
+    used_words = {_norm_answer_token(x) for x in expected} | {
+        _strip_edge_punct(w)[1] for w in words
+    } | q_words
+    dist_cands = [w for w in word_pool if _norm_answer_token(w) not in used_words]
+    rng.shuffle(dist_cands)
+    distractors = dist_cands[:2]
+
+    return {
+        "template_kind": "sentence",
+        "evaluation_mode": "ordered",
+        "segments": segments,
+        "expected_answers": expected,
+        "raw_options": expected + distractors,
+    }
+
+
+def _get_ordered_mcq_options(
+    q: Question,
+    session_id: str | None = None,
+    shuffle_mode: str = "original",
+) -> list[dict[str, Any]] | None:
+    if not q.options:
+        return None
+    opts = [dict(o) for o in q.options]
+    if session_id and shuffle_mode in ("mix_options", "mix_both"):
+        random.Random(f"{session_id}:{q.id}:mcq").shuffle(opts)
+    for idx, opt in enumerate(opts):
+        opt["display_key"] = _TAMIL_DISPLAY_KEYS[idx] if idx < len(_TAMIL_DISPLAY_KEYS) else opt.get("key")
+    return opts
 
 
 def _get_batch_ids(question_order: list[str], batch_number: int) -> list[str]:
@@ -126,7 +300,29 @@ def split_answer_into_points(answer_text: str | None, question_type: str) -> lis
     return chunks
 
 
-def serialize_learning_question(q: Question, ch: Chapter | None) -> dict[str, Any]:
+def serialize_learning_question(
+    q: Question,
+    ch: Chapter | None,
+    session_id: str | None = None,
+    shuffle_mode: str = "original",
+    learning_mode: str = "standard",
+    interactive_spec: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    interactive_payload = None
+    if learning_mode == "interactive_2m" and interactive_spec:
+        raw_opts = list(interactive_spec["raw_options"])
+        if shuffle_mode in ("mix_options", "mix_both") and session_id:
+            random.Random(f"{session_id}:{q.id}:chips").shuffle(raw_opts)
+        else:
+            raw_opts.sort()
+        interactive_payload = {
+            "template_kind": interactive_spec["template_kind"],
+            "evaluation_mode": interactive_spec["evaluation_mode"],
+            "segments": interactive_spec["segments"],
+            "blank_count": len(interactive_spec["expected_answers"]),
+            "options": [{"id": f"chip_{idx}", "text": txt} for idx, txt in enumerate(raw_opts)],
+        }
+
     return {
         "id": q.id,
         "chapter_id": q.chapter_id,
@@ -136,12 +332,13 @@ def serialize_learning_question(q: Question, ch: Chapter | None) -> dict[str, An
         "question_type": q.question_type,
         "marks": q.marks,
         "question_text": q.question_text,
-        "options": q.options,
+        "options": _get_ordered_mcq_options(q, session_id=session_id, shuffle_mode=shuffle_mode),
         "answer_points": (
             split_answer_into_points(q.answer_text, q.question_type)
-            if q.question_type in ("very_short", "short")
+            if q.question_type in ("very_short", "short") and learning_mode != "interactive_2m"
             else None
         ),
+        "interactive_2m": interactive_payload,
         "source_page": q.source_page,
         "is_verified": q.is_verified,
         "needs_review": q.needs_review,
@@ -154,6 +351,7 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
     total_b = _total_batches(session.question_order or [])
     batch_state = session.batch_state or {}
     flow = batch_state.get("flow", "batch_5")
+    shuffle_mode = batch_state.get("shuffle_mode", "original")
     batch_ids = _get_batch_ids(session.question_order or [], session.current_batch)
 
     current_q_payload = None
@@ -161,7 +359,15 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
         q = db.get(Question, session.current_question_id)
         if q:
             ch = db.get(Chapter, q.chapter_id)
-            current_q_payload = serialize_learning_question(q, ch)
+            spec = _build_interactive_2m_spec(db, q) if session.mode == "interactive_2m" else None
+            current_q_payload = serialize_learning_question(
+                q,
+                ch,
+                session_id=session.id,
+                shuffle_mode=shuffle_mode,
+                learning_mode=session.mode,
+                interactive_spec=spec,
+            )
 
     chapter_title = "All Chapters"
     if session.chapter_id:
@@ -201,6 +407,7 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
         "chapter_title": chapter_title,
         "question_types": session.question_types,
         "mode": session.mode,
+        "shuffle_mode": shuffle_mode,
         "learning_flow": flow,
         "session_status": session.session_status,
         "total_questions": total_q,
@@ -239,8 +446,13 @@ def start_learning_session(
     chapter_ids: list[str],
     question_types: list[str],
     mode: str = "standard",
+    shuffle_mode: str = "original",
     restart: bool = False,
 ) -> dict[str, Any]:
+    if shuffle_mode not in VALID_SHUFFLE_MODES:
+        shuffle_mode = "original"
+
+    effective_types = ["very_short"] if mode == "interactive_2m" else question_types
     target_chapter_ids = list(dict.fromkeys([c for c in ([chapter_id] if chapter_id else []) + chapter_ids if c]))
     single_chapter_id = target_chapter_ids[0] if len(target_chapter_ids) == 1 else None
 
@@ -266,8 +478,8 @@ def start_learning_session(
     )
     if target_chapter_ids:
         stmt = stmt.where(Question.chapter_id.in_(target_chapter_ids))
-    if question_types:
-        stmt = stmt.where(Question.question_type.in_(question_types))
+    if effective_types:
+        stmt = stmt.where(Question.question_type.in_(effective_types))
 
     questions = list(db.execute(stmt).all())
 
@@ -289,22 +501,31 @@ def start_learning_session(
         )
 
     eligible_id_set = {q.id for q in questions}
-    expected_flow = "mcq_rounds" if sorted(question_types) == ["mcq"] else "batch_5"
+    expected_flow = "mcq_rounds" if sorted(effective_types) == ["mcq"] else "batch_5"
 
     # Reuse unfinished session only if the student has already answered at least one
-    # question in it, its question pool matches eligible verified questions, and flow matches.
-    # Untouched (0-attempt) or stale sessions are retired so each start gives a fresh shuffle.
-    if not restart and mode == "standard":
+    # question in it, and chapters/types/mode/shuffle_mode/flow all match.
+    if not restart and mode in ("standard", "interactive_2m"):
         existing_q = select(LearningSession).where(
             LearningSession.user_id == user_id,
             LearningSession.session_status == "in_progress",
-            LearningSession.mode == "standard",
+            LearningSession.mode == mode,
         ).order_by(LearningSession.updated_at.desc())
         for sess in db.scalars(existing_q).all():
-            if (sess.chapter_ids or []) == target_chapter_ids and sorted(sess.question_types or []) == sorted(question_types):
+            if (
+                sorted(sess.chapter_ids or []) == sorted(target_chapter_ids)
+                and sorted(sess.question_types or []) == sorted(effective_types)
+            ):
                 order_ids = list(sess.question_order or [])
-                sess_flow = (sess.batch_state or {}).get("flow", "batch_5")
-                if (sess.total_attempts or 0) > 0 and set(order_ids) == eligible_id_set and sess_flow == expected_flow:
+                sess_state = sess.batch_state or {}
+                sess_flow = sess_state.get("flow", "batch_5")
+                sess_shuffle = sess_state.get("shuffle_mode", "original")
+                if (
+                    (sess.total_attempts or 0) > 0
+                    and set(order_ids) == eligible_id_set
+                    and sess_flow == expected_flow
+                    and sess_shuffle == shuffle_mode
+                ):
                     return serialize_session_state(db, sess)
                 sess.session_status = "abandoned"
 
@@ -315,17 +536,44 @@ def start_learning_session(
             LearningSession.session_status == "in_progress",
         )
         for sess in db.scalars(prev_q).all():
-            if (sess.chapter_ids or []) == target_chapter_ids and sorted(sess.question_types or []) == sorted(question_types):
+            if (
+                sess.mode == mode
+                and sorted(sess.chapter_ids or []) == sorted(target_chapter_ids)
+                and sorted(sess.question_types or []) == sorted(effective_types)
+            ):
                 sess.session_status = "abandoned"
 
-    # Randomize question order across all categories (1M, 2M, 3M, 5M, and mixed) every fresh start
-    random.shuffle(questions)
+    # Apply requested ordering: Original textbook order OR randomized question order
+    if shuffle_mode in ("mix_questions", "mix_both"):
+        random.shuffle(questions)
+    else:
+        type_rank = {"mcq": 0, "very_short": 1, "short": 2, "long": 3, "other": 4}
+        ch_order_map = {
+            row.id: row.display_order
+            for row in db.execute(select(Chapter.id, Chapter.display_order)).all()
+        }
+
+        def sort_key(q: Any):
+            try:
+                qnum = int(str(q.question_number).strip())
+            except ValueError:
+                qnum = 9999
+            return (
+                ch_order_map.get(q.chapter_id, 999),
+                type_rank.get(q.question_type, 9),
+                qnum,
+                str(q.question_number),
+            )
+
+        questions.sort(key=sort_key)
+
     q_order = [q.id for q in questions]
     batch_1 = _get_batch_ids(q_order, 1)
 
     if expected_flow == "mcq_rounds":
         initial_batch_state: dict[str, Any] = {
             "flow": "mcq_rounds",
+            "shuffle_mode": shuffle_mode,
             "round_number": 1,
             "round_question_ids": q_order,
             "remaining_in_round": q_order[1:],
@@ -335,6 +583,7 @@ def start_learning_session(
     else:
         initial_batch_state = {
             "flow": "batch_5",
+            "shuffle_mode": shuffle_mode,
             "remaining_initial": batch_1[1:],
             "in_retry_phase": False,
         }
@@ -343,7 +592,7 @@ def start_learning_session(
         user_id=user_id,
         chapter_id=single_chapter_id,
         chapter_ids=target_chapter_ids,
-        question_types=question_types,
+        question_types=effective_types,
         mode=mode,
         question_order=q_order,
         current_question_id=q_order[0] if expected_flow == "mcq_rounds" else batch_1[0],
@@ -616,6 +865,7 @@ def _submit_mcq_round_step(
     session.required_retry_questions = required_retry
     session.batch_state = {
         "flow": "mcq_rounds",
+        "shuffle_mode": batch_state.get("shuffle_mode", "original"),
         "round_number": next_round_num,
         "round_question_ids": next_round_q_ids,
         "remaining_in_round": next_remaining,
@@ -632,13 +882,17 @@ def _submit_mcq_round_step(
 
     explanation = question.explanation
     if not is_correct and question.correct_answer and not explanation:
-        correct_opt = next(
-            (opt["text"] for opt in (question.options or []) if opt.get("key") == question.correct_answer),
-            question.answer_text or "",
-        )
+        ordered_opts = _get_ordered_mcq_options(
+            question,
+            session_id=session.id,
+            shuffle_mode=batch_state.get("shuffle_mode", "original"),
+        ) or []
+        matched = next((opt for opt in ordered_opts if opt.get("key") == question.correct_answer), None)
+        shown_key = matched.get("display_key") if matched else question.correct_answer
+        correct_opt = matched.get("text") if matched else (question.answer_text or "")
         explanation = (
             f"Your selected option is incorrect. According to the source study material, "
-            f"the correct answer is: {question.correct_answer}). {correct_opt}"
+            f"the correct answer is: {shown_key}). {correct_opt}"
         )
 
     return {
@@ -681,6 +935,7 @@ def submit_learning_answer(
     selected_answer: str = "",
     self_assessed_correct: bool | None = None,
     point_checks: list[LearningPointCheck] | None = None,
+    interactive_answers: list[str] | None = None,
     expected_version: int | None = None,
 ) -> dict[str, Any]:
     session = db.get(LearningSession, session_id)
@@ -718,8 +973,34 @@ def submit_learning_answer(
         )
 
     stored_selected_answer = selected_answer
+    interactive_feedback_explanation: str | None = None
     # Evaluate answer
-    if point_checks is not None and len(point_checks) > 0:
+    if interactive_answers is not None:
+        spec = _build_interactive_2m_spec(db, question)
+        if not spec:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Interactive blanks not configured for this question.")
+        expected = spec["expected_answers"]
+        cleaned_placed = [_norm_answer_token(x) for x in interactive_answers]
+        if len(cleaned_placed) != len(expected) or any(not x for x in cleaned_placed):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please fill all blank boxes before submitting.")
+        if spec["evaluation_mode"] == "unordered":
+            is_correct = Counter(cleaned_placed) == Counter(_norm_answer_token(e) for e in expected)
+        else:
+            is_correct = all(a == _norm_answer_token(e) for a, e in zip(cleaned_placed, expected))
+        stored_selected_answer = json.dumps(
+            {
+                "mode": "interactive_2m",
+                "evaluation_mode": spec["evaluation_mode"],
+                "placed_answers": cleaned_placed,
+                "expected_answers": expected,
+            },
+            ensure_ascii=False,
+        )
+        if not is_correct:
+            interactive_feedback_explanation = "Expected blanks: " + ", ".join(
+                f"#{i + 1}: {val}" for i, val in enumerate(expected)
+            )
+    elif point_checks is not None and len(point_checks) > 0:
         yes_count = sum(1 for p in point_checks if p.status == "yes")
         no_count = sum(1 for p in point_checks if p.status == "no")
         is_correct = (no_count == 0 and yes_count > 0)
@@ -839,6 +1120,8 @@ def submit_learning_answer(
     session.first_attempt_correct = first_correct
     session.required_retry_questions = required_retry
     session.batch_state = {
+        "flow": batch_state.get("flow", "batch_5"),
+        "shuffle_mode": batch_state.get("shuffle_mode", "original"),
         "remaining_initial": remaining_initial,
         "in_retry_phase": in_retry_phase,
         "retry_pass_remaining": retry_pass_remaining,
@@ -858,16 +1141,20 @@ def submit_learning_answer(
     )
 
     # Feedback payload — correct answer ALWAYS shown in Learning Mode
-    explanation = question.explanation
+    explanation = question.explanation or interactive_feedback_explanation
     if not is_correct and question.question_type == "mcq" and question.correct_answer:
-        correct_opt = next(
-            (opt["text"] for opt in (question.options or []) if opt.get("key") == question.correct_answer),
-            question.answer_text or "",
-        )
+        ordered_opts = _get_ordered_mcq_options(
+            question,
+            session_id=session.id,
+            shuffle_mode=batch_state.get("shuffle_mode", "original"),
+        ) or []
+        matched = next((opt for opt in ordered_opts if opt.get("key") == question.correct_answer), None)
+        shown_key = matched.get("display_key") if matched else question.correct_answer
+        correct_opt = matched.get("text") if matched else (question.answer_text or "")
         if not explanation:
             explanation = (
                 f"Your selected option is incorrect. According to the source study material, "
-                f"the correct answer is: {question.correct_answer}). {correct_opt}"
+                f"the correct answer is: {shown_key}). {correct_opt}"
             )
 
     return {

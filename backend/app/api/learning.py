@@ -32,6 +32,7 @@ def api_start_learning(
         chapter_ids=body.chapter_ids,
         question_types=body.question_types,
         mode=body.mode,
+        shuffle_mode=body.shuffle_mode,
         restart=body.restart,
     )
 
@@ -109,6 +110,7 @@ def api_submit_learning_answer(
         selected_answer=body.selected_answer,
         self_assessed_correct=body.self_assessed_correct,
         point_checks=body.point_checks,
+        interactive_answers=body.interactive_answers,
         expected_version=body.expected_version,
     )
 

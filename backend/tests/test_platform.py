@@ -336,17 +336,18 @@ def test_learning_exam_verified_counts_and_randomization():
         s1 = client.post(
             "/api/learning/start",
             headers=STUDENT_A,
-            json={"question_types": list(q_types), "restart": True},
+            json={"question_types": list(q_types), "shuffle_mode": "mix_questions", "restart": True},
         )
         assert s1.status_code == 200
         d1 = s1.json()
         assert d1["total_questions"] == expected_total
+        assert d1["shuffle_mode"] == "mix_questions"
 
         # Starting again (even with restart=False when 0 attempts!) must give a fresh random shuffle
         s2 = client.post(
             "/api/learning/start",
             headers=STUDENT_A,
-            json={"question_types": list(q_types), "restart": False},
+            json={"question_types": list(q_types), "shuffle_mode": "mix_questions", "restart": False},
         )
         assert s2.status_code == 200
         d2 = s2.json()
@@ -657,3 +658,281 @@ def test_mcq_round_by_round_wrong_question_repetition():
     assert curr_sess["first_attempt_correct_count"] == 90
     assert curr_sess["required_retry_count"] == 50
     assert curr_sess["total_attempts"] == 200
+
+
+def test_learning_shuffle_modes_and_multi_chapter_selection():
+    chapters = client.get("/api/chapters", headers=STUDENT_A).json()["chapters"]
+    selected_ids = [chapters[0]["id"], chapters[1]["id"], chapters[2]["id"]]
+    expected_mcq_count = sum(chapters[i]["breakdown"]["mcq"] for i in range(3))
+    assert expected_mcq_count == 15
+
+    # 1. Original Order (default): deterministic question order + original option order
+    o1 = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={"chapter_ids": selected_ids, "question_types": ["mcq"], "restart": True},
+    )
+    assert o1.status_code == 200
+    d_orig1 = o1.json()
+    assert d_orig1["shuffle_mode"] == "original"
+    assert d_orig1["total_questions"] == expected_mcq_count
+    assert d_orig1["chapter_ids"] == selected_ids
+
+    o2 = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={
+            "chapter_ids": selected_ids,
+            "question_types": ["mcq"],
+            "shuffle_mode": "original",
+            "restart": True,
+        },
+    )
+    assert o2.status_code == 200
+    d_orig2 = o2.json()
+
+    with SessionLocal() as db:
+        order_orig1 = list(db.get(LearningSession, d_orig1["id"]).question_order)
+        order_orig2 = list(db.get(LearningSession, d_orig2["id"]).question_order)
+        assert order_orig1 == order_orig2
+        q_map = {q.id: q for q in db.query(Question).filter(Question.id.in_(order_orig1)).all()}
+
+    first_db_q = q_map[order_orig1[0]]
+    assert [opt["text"] for opt in d_orig1["current_question"]["options"]] == [
+        opt["text"] for opt in first_db_q.options
+    ]
+    assert [opt["key"] for opt in d_orig1["current_question"]["options"]] == [
+        opt["key"] for opt in first_db_q.options
+    ]
+
+    # 2. Mix Questions: question order shuffled, answer options stay in original DB order
+    mq = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={
+            "chapter_ids": selected_ids,
+            "question_types": ["mcq"],
+            "shuffle_mode": "mix_questions",
+            "restart": True,
+        },
+    )
+    assert mq.status_code == 200
+    d_mq = mq.json()
+    assert d_mq["shuffle_mode"] == "mix_questions"
+    with SessionLocal() as db:
+        order_mq = list(db.get(LearningSession, d_mq["id"]).question_order)
+    assert set(order_mq) == set(order_orig1)
+    assert order_mq != order_orig1
+    mq_db_q = q_map[d_mq["current_question"]["id"]]
+    assert [opt["text"] for opt in d_mq["current_question"]["options"]] == [
+        opt["text"] for opt in mq_db_q.options
+    ]
+
+    # 3. Mix Answer Options: textbook question order kept, options shuffled & mapped cleanly
+    mo = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={
+            "chapter_ids": selected_ids,
+            "question_types": ["mcq"],
+            "shuffle_mode": "mix_options",
+            "restart": True,
+        },
+    )
+    assert mo.status_code == 200
+    d_mo = mo.json()
+    assert d_mo["shuffle_mode"] == "mix_options"
+    with SessionLocal() as db:
+        order_mo = list(db.get(LearningSession, d_mo["id"]).question_order)
+    assert order_mo == order_orig1
+
+    # Resume preserves deterministic per-session shuffled option order and grades accurately
+    curr_sess = d_mo
+    saw_permuted_options = False
+    for idx in range(5):
+        cq = curr_sess["current_question"]
+        db_q = q_map[cq["id"]]
+        orig_texts = [opt["text"] for opt in db_q.options]
+        shown_texts = [opt["text"] for opt in cq["options"]]
+        if shown_texts != orig_texts:
+            saw_permuted_options = True
+        # Original key-to-text mapping must be intact and display_key sequential
+        orig_by_key = {opt["key"]: opt["text"] for opt in db_q.options}
+        for pos, opt in enumerate(cq["options"]):
+            assert orig_by_key[opt["key"]] == opt["text"]
+            assert opt["display_key"] == ["அ", "ஆ", "இ", "ஈ"][pos]
+
+        # Re-checking resume keeps exact same shuffled option order for current question
+        resumed = client.get(f"/api/learning/resume?session_id={curr_sess['id']}", headers=STUDENT_A)
+        assert resumed.status_code == 200
+        assert resumed.json()["current_question"]["options"] == cq["options"]
+
+        ans = client.post(
+            "/api/learning/answer",
+            headers=STUDENT_A,
+            json={
+                "session_id": curr_sess["id"],
+                "question_id": cq["id"],
+                "selected_answer": db_q.correct_answer,
+            },
+        )
+        assert ans.status_code == 200
+        fb = ans.json()
+        assert fb["is_correct"] is True
+        curr_sess = fb["session"]
+    assert saw_permuted_options is True
+
+    # 4. Mix Both: shuffles both question order and options, without altering DB records
+    mb = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={
+            "chapter_ids": selected_ids,
+            "question_types": ["mcq"],
+            "shuffle_mode": "mix_both",
+            "restart": True,
+        },
+    )
+    assert mb.status_code == 200
+    d_mb = mb.json()
+    assert d_mb["shuffle_mode"] == "mix_both"
+    with SessionLocal() as db:
+        order_mb = list(db.get(LearningSession, d_mb["id"]).question_order)
+        fresh_q_map = {q.id: q for q in db.query(Question).filter(Question.id.in_(order_orig1)).all()}
+    assert set(order_mb) == set(order_orig1)
+    assert order_mb != order_orig1
+    # Verify DB option records were never overwritten
+    for qid in order_orig1:
+        assert fresh_q_map[qid].options == q_map[qid].options
+        assert fresh_q_map[qid].correct_answer == q_map[qid].correct_answer
+
+
+def test_interactive_2m_w3schools_section_and_retry_flow():
+    from app.services.learning_service import _build_interactive_2m_spec, serialize_learning_question
+
+    start = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={"mode": "interactive_2m", "shuffle_mode": "original", "restart": True},
+    )
+    assert start.status_code == 200
+    sess = start.json()
+    assert sess["mode"] == "interactive_2m"
+    assert sess["shuffle_mode"] == "original"
+    assert sess["learning_flow"] == "batch_5"
+    assert sess["total_questions"] == 111
+    assert len(sess["batch_question_ids"]) == 5
+
+    # Inspect specs across all 111 very_short questions
+    with SessionLocal() as db:
+        all_2m = db.query(Question).filter(Question.question_type == "very_short", Question.is_published.is_(True)).all()
+        assert len(all_2m) == 111
+        specs = {}
+        template_counts = {"list": 0, "sentence": 0, "fallback": 0}
+        for q in all_2m:
+            spec = _build_interactive_2m_spec(db, q)
+            specs[q.id] = spec
+            if spec is None:
+                template_counts["fallback"] += 1
+            else:
+                template_counts[spec["template_kind"]] += 1
+                assert len(spec["expected_answers"]) >= 2
+                assert len(spec["raw_options"]) > len(spec["expected_answers"])
+                # Serializer must never leak expected_answers to the student
+                pub = serialize_learning_question(
+                    q,
+                    None,
+                    session_id=sess["id"],
+                    shuffle_mode="original",
+                    learning_mode="interactive_2m",
+                    interactive_spec=spec,
+                )
+                assert pub["interactive_2m"] is not None
+                assert pub["interactive_2m"]["blank_count"] == len(spec["expected_answers"])
+                assert len(pub["interactive_2m"]["options"]) == len(spec["raw_options"])
+                assert "expected_answers" not in pub["interactive_2m"]
+
+        assert template_counts["list"] >= 15
+        assert template_counts["sentence"] >= 70
+        assert template_counts["fallback"] >= 1
+
+    # Walk through Batch 1 of 2-mark questions: answer Q1, Q3, Q5 correctly and Q2, Q4 wrongly
+    q_ids = sess["batch_question_ids"]
+    curr = sess
+    for idx, qid in enumerate(q_ids):
+        cq = curr["current_question"]
+        assert cq["id"] == qid
+        spec = specs[qid]
+        should_pass = idx in (0, 2, 4)
+
+        if spec is None:
+            payload = {
+                "session_id": curr["id"],
+                "question_id": qid,
+                "self_assessed_correct": should_pass,
+            }
+        else:
+            blank_count = len(spec["expected_answers"])
+            if should_pass:
+                placed = list(spec["expected_answers"])
+                if spec["evaluation_mode"] == "unordered":
+                    # Order shouldn't matter for unordered bullet-list blanks
+                    placed = list(reversed(placed))
+            else:
+                wrong_pool = [txt for txt in spec["raw_options"] if txt not in spec["expected_answers"]]
+                placed = (wrong_pool * 2)[:blank_count]
+            payload = {
+                "session_id": curr["id"],
+                "question_id": qid,
+                "interactive_answers": placed,
+            }
+
+        res = client.post("/api/learning/answer", headers=STUDENT_A, json=payload)
+        assert res.status_code == 200
+        fb = res.json()
+        assert fb["is_correct"] is should_pass
+        assert bool(fb["answer_text"])
+        assert fb["added_to_retry_queue"] is (not should_pass)
+        curr = fb["session"]
+
+    # After finishing initial 5 in Batch 1 with 2 wrong, Batch 2 must stay locked and retry_queue must hold [Q2, Q4]
+    assert curr["current_batch"] == 1
+    assert curr["in_retry_phase"] is True
+    assert curr["retry_queue"] == [q_ids[1], q_ids[3]]
+
+    # Resuming restores interactive_2m mode and exact retry question Q2
+    resumed = client.get(f"/api/learning/resume?session_id={curr['id']}", headers=STUDENT_A)
+    assert resumed.status_code == 200
+    curr = resumed.json()
+    assert curr["mode"] == "interactive_2m"
+    assert curr["current_question_id"] == q_ids[1]
+
+    # Retry Q2 and Q4 correctly to unlock Batch 2
+    for expected_qid in (q_ids[1], q_ids[3]):
+        cq = curr["current_question"]
+        assert cq["id"] == expected_qid
+        spec = specs[expected_qid]
+        payload = (
+            {
+                "session_id": curr["id"],
+                "question_id": expected_qid,
+                "self_assessed_correct": True,
+            }
+            if spec is None
+            else {
+                "session_id": curr["id"],
+                "question_id": expected_qid,
+                "interactive_answers": list(spec["expected_answers"]),
+            }
+        )
+        ans = client.post("/api/learning/answer", headers=STUDENT_A, json=payload)
+        assert ans.status_code == 200
+        fb = ans.json()
+        assert fb["is_correct"] is True
+        curr = fb["session"]
+
+    assert fb["batch_unlocked_next"] is True
+    assert curr["current_batch"] == 2
+    assert curr["in_retry_phase"] is False
+    assert curr["retry_queue"] == []
+    assert curr["completed_count"] == 5

@@ -18,7 +18,8 @@ class LearningStartRequest(BaseModel):
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["mcq", "very_short", "short", "long"]
     )
-    mode: Literal["standard", "incorrect_only"] = "standard"
+    mode: Literal["standard", "incorrect_only", "interactive_2m"] = "standard"
+    shuffle_mode: Literal["original", "mix_questions", "mix_options", "mix_both"] = "original"
     restart: bool = False
 
 
@@ -34,6 +35,7 @@ class LearningAnswerRequest(BaseModel):
     selected_answer: str = ""
     self_assessed_correct: bool | None = None
     point_checks: list[LearningPointCheck] | None = None
+    interactive_answers: list[str] | None = None
     expected_version: int | None = None
 
 

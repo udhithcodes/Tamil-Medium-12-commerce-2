@@ -1,8 +1,29 @@
 export type QuestionType = 'mcq' | 'very_short' | 'short' | 'long' | 'other';
+export type ShuffleMode = 'original' | 'mix_questions' | 'mix_options' | 'mix_both';
 
 export interface QuestionOption {
   key: string;
   text: string;
+  display_key?: string;
+}
+
+export interface Interactive2MBlankSegment {
+  type: 'text' | 'blank' | 'list_item';
+  content?: string;
+  blank_index?: number;
+}
+
+export interface Interactive2MChipOption {
+  id: string;
+  text: string;
+}
+
+export interface Interactive2MSpec {
+  template_kind: 'list' | 'sentence';
+  evaluation_mode: 'ordered' | 'unordered';
+  segments: Interactive2MBlankSegment[];
+  blank_count: number;
+  options: Interactive2MChipOption[];
 }
 
 export interface UserProfile {
@@ -91,6 +112,7 @@ export interface LearningQuestion {
   question_text: string;
   options?: QuestionOption[] | null;
   answer_points?: string[] | null;
+  interactive_2m?: Interactive2MSpec | null;
   source_page?: number | null;
   is_verified: boolean;
   needs_review?: boolean;
@@ -125,7 +147,8 @@ export interface LearningSessionState {
   chapter_ids: string[];
   chapter_title: string;
   question_types: QuestionType[];
-  mode: 'standard' | 'incorrect_only';
+  mode: 'standard' | 'incorrect_only' | 'interactive_2m';
+  shuffle_mode?: ShuffleMode;
   learning_flow?: 'batch_5' | 'mcq_rounds';
   session_status: 'in_progress' | 'completed' | 'abandoned';
   total_questions: number;

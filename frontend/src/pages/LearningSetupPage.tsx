@@ -1,9 +1,37 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, GraduationCap, Loader2, Play, RotateCcw } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  GraduationCap,
+  Loader2,
+  MousePointerClick,
+  Play,
+  RotateCcw,
+  Shuffle,
+} from 'lucide-react';
 import { apiRequest } from '../services/api';
-import type { ChapterSummary, LearningSessionState, QuestionType } from '../types';
+import type { ChapterSummary, LearningSessionState, QuestionType, ShuffleMode } from '../types';
 import { QUESTION_TYPE_LABELS } from '../utils/format';
+
+const SHUFFLE_LABELS: Record<ShuffleMode, { title: string; sub: string }> = {
+  original: {
+    title: 'Original Order (Default)',
+    sub: 'Textbook chapter order & original option order',
+  },
+  mix_questions: {
+    title: 'Mix Questions',
+    sub: 'Randomize question order; keep original option order',
+  },
+  mix_options: {
+    title: 'Mix Answer Options',
+    sub: 'Keep textbook question order; randomize answer options',
+  },
+  mix_both: {
+    title: 'Mix Both',
+    sub: 'Randomize both question order and answer options',
+  },
+};
 
 export const LearningSetupPage: React.FC = () => {
   const navigate = useNavigate();
@@ -12,9 +40,11 @@ export const LearningSetupPage: React.FC = () => {
 
   const [chapters, setChapters] = useState<ChapterSummary[]>([]);
   const [unfinished, setUnfinished] = useState<LearningSessionState[]>([]);
-  const [selectedChapter, setSelectedChapter] = useState<string>(initialChapter);
+  const [chapterScope, setChapterScope] = useState<'all' | 'custom'>(initialChapter ? 'custom' : 'all');
+  const [selectedChapters, setSelectedChapters] = useState<string[]>(initialChapter ? [initialChapter] : []);
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([]);
-  const [mode, setMode] = useState<'standard' | 'incorrect_only'>('standard');
+  const [mode, setMode] = useState<'standard' | 'incorrect_only' | 'interactive_2m'>('standard');
+  const [shuffleMode, setShuffleMode] = useState<ShuffleMode>('original');
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,13 +61,25 @@ export const LearningSetupPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
+  const toggleChapter = (id: string) => {
+    setSelectedChapters((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
   const toggleType = (qt: QuestionType) => {
+    if (mode === 'interactive_2m') {
+      setMode('standard');
+    }
     setSelectedTypes((prev) =>
       prev.includes(qt) ? prev.filter((x) => x !== qt) : [...prev, qt]
     );
   };
 
   const applyQuickFilter = (preset: 'all' | 'mcq' | 'short' | 'long') => {
+    if (mode === 'interactive_2m') {
+      setMode('standard');
+    }
     if (preset === 'all') setSelectedTypes(['mcq', 'very_short', 'short', 'long']);
     if (preset === 'mcq') setSelectedTypes(['mcq']);
     if (preset === 'short') setSelectedTypes(['very_short', 'short']);
@@ -45,7 +87,11 @@ export const LearningSetupPage: React.FC = () => {
   };
 
   const handleStart = async (restart = false) => {
-    if (selectedTypes.length === 0) {
+    if (chapterScope === 'custom' && selectedChapters.length === 0) {
+      setError('Please select at least one chapter.');
+      return;
+    }
+    if (mode !== 'interactive_2m' && selectedTypes.length === 0) {
       setError('Please select at least one question category.');
       return;
     }
@@ -55,10 +101,11 @@ export const LearningSetupPage: React.FC = () => {
       const session = await apiRequest<LearningSessionState>('/api/learning/start', {
         method: 'POST',
         body: JSON.stringify({
-          chapter_id: selectedChapter || null,
-          chapter_ids: selectedChapter ? [selectedChapter] : [],
-          question_types: selectedTypes,
+          chapter_id: null,
+          chapter_ids: chapterScope === 'custom' ? selectedChapters : [],
+          question_types: mode === 'interactive_2m' ? ['very_short'] : selectedTypes,
           mode,
+          shuffle_mode: shuffleMode,
           restart,
         }),
       });
@@ -104,7 +151,19 @@ export const LearningSetupPage: React.FC = () => {
                 className="bg-white rounded-xl border border-navy-100 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div>
-                  <div className="font-semibold text-sm text-slate-900">{s.chapter_title}</div>
+                  <div className="font-semibold text-sm text-slate-900 flex flex-wrap items-center gap-2">
+                    <span>{s.chapter_title}</span>
+                    {s.mode === 'interactive_2m' && (
+                      <span className="px-2 py-0.5 rounded-full bg-navy-100 text-navy-800 text-[10px] font-bold">
+                        Interactive 2-Mark
+                      </span>
+                    )}
+                    {s.shuffle_mode && s.shuffle_mode !== 'original' && (
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                        {SHUFFLE_LABELS[s.shuffle_mode]?.title}
+                      </span>
+                    )}
+                  </div>
                   <div className="text-xs text-slate-500">
                     {s.learning_flow === 'mcq_rounds' ? (
                       <>
@@ -144,30 +203,94 @@ export const LearningSetupPage: React.FC = () => {
 
       {/* Setup Card */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-8 space-y-6 shadow-sm">
-        {/* Chapter select */}
+        {/* Chapter select (All 28 or Single / Multi-Chapter) */}
         <div>
-          <label className="block text-sm font-bold text-navy-900 mb-2">
-            1. Select Chapter
-          </label>
           {(() => {
             const totalVerified = chapters.reduce(
               (acc, c) => acc + (c.verified_total_questions ?? c.total_questions),
               0
             );
             return (
-              <select
-                value={selectedChapter}
-                onChange={(e) => setSelectedChapter(e.target.value)}
-                className="w-full min-w-0 px-3.5 sm:px-4 py-3 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-navy-500"
-              >
-                <option value="">All 28 Chapters ({totalVerified} Questions)</option>
-                {chapters.map((ch) => (
-                  <option key={ch.id} value={ch.id}>
-                    Chapter {ch.chapter_number} – {ch.tamil_title} (
-                    {ch.verified_total_questions ?? ch.total_questions} questions)
-                  </option>
-                ))}
-              </select>
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-sm font-bold text-navy-900">
+                    1. Select Chapters
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setChapterScope('all')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                        chapterScope === 'all'
+                          ? 'bg-navy-900 text-white border-navy-900'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      All 28 Chapters ({totalVerified})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChapterScope('custom')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                        chapterScope === 'custom'
+                          ? 'bg-navy-900 text-white border-navy-900'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      Choose Chapters ({selectedChapters.length} selected)
+                    </button>
+                  </div>
+                </div>
+
+                {chapterScope === 'custom' && (
+                  <div className="border border-slate-200 rounded-xl p-3 space-y-2.5 bg-slate-50/40">
+                    <div className="flex items-center justify-between text-xs px-1">
+                      <span className="font-semibold text-slate-700">
+                        Select single or multiple chapters ({selectedChapters.length} selected)
+                      </span>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedChapters(chapters.map((c) => c.id))}
+                          className="text-navy-700 hover:underline font-semibold"
+                        >
+                          Select All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedChapters([])}
+                          className="text-slate-500 hover:underline"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1">
+                      {chapters.map((ch) => (
+                        <label
+                          key={ch.id}
+                          className={`flex items-center gap-2 text-xs p-2 rounded-lg border cursor-pointer transition-colors ${
+                            selectedChapters.includes(ch.id)
+                              ? 'bg-navy-50 border-navy-300 text-navy-950 font-medium'
+                              : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedChapters.includes(ch.id)}
+                            onChange={() => toggleChapter(ch.id)}
+                            className="accent-navy-800 shrink-0"
+                          />
+                          <span className="truncate">
+                            Ch {ch.chapter_number} – {ch.tamil_title} (
+                            {ch.verified_total_questions ?? ch.total_questions})
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             );
           })()}
         </div>
@@ -180,31 +303,37 @@ export const LearningSetupPage: React.FC = () => {
                 2. Select Question Category
               </label>
               <p className="text-xs text-slate-500 mt-0.5">
-                {selectedTypes.length === 0
-                  ? 'Select one or more categories manually to start.'
-                  : `${selectedTypes.length} ${selectedTypes.length === 1 ? 'category' : 'categories'} selected`}
+                {mode === 'interactive_2m'
+                  ? 'Interactive 2-Mark Section active — covers 2-mark Very Short Answer questions.'
+                  : selectedTypes.length === 0
+                    ? 'Select one or more categories manually to start.'
+                    : `${selectedTypes.length} ${selectedTypes.length === 1 ? 'category' : 'categories'} selected`}
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               <button
+                type="button"
                 onClick={() => applyQuickFilter('all')}
                 className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium"
               >
                 All Types
               </button>
               <button
+                type="button"
                 onClick={() => applyQuickFilter('mcq')}
                 className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium"
               >
                 1-Mark MCQs Only
               </button>
               <button
+                type="button"
                 onClick={() => applyQuickFilter('short')}
                 className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium"
               >
                 Short Answers
               </button>
               <button
+                type="button"
                 onClick={() => applyQuickFilter('long')}
                 className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium"
               >
@@ -216,10 +345,11 @@ export const LearningSetupPage: React.FC = () => {
           <div className="grid sm:grid-cols-2 gap-3">
             {(['mcq', 'very_short', 'short', 'long'] as QuestionType[]).map((qt) => {
               const info = QUESTION_TYPE_LABELS[qt];
-              const active = selectedTypes.includes(qt);
-              const targetChapters = selectedChapter
-                ? chapters.filter((c) => c.id === selectedChapter)
-                : chapters;
+              const active = mode !== 'interactive_2m' && selectedTypes.includes(qt);
+              const targetChapters =
+                chapterScope === 'custom'
+                  ? chapters.filter((c) => selectedChapters.includes(c.id))
+                  : chapters;
               const qtCount = targetChapters.reduce(
                 (sum, c) => sum + (c.verified_breakdown?.[qt] ?? c.breakdown[qt] ?? 0),
                 0
@@ -246,30 +376,98 @@ export const LearningSetupPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Mode */}
+        {/* New Interactive 2-Mark Section + Practice Modes */}
         <div>
           <label className="block text-sm font-bold text-navy-900 mb-2">
-            3. Practice Mode
+            3. Practice Mode & Interactive 2-Mark Section
           </label>
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid sm:grid-cols-3 gap-3">
             <button
+              type="button"
               onClick={() => setMode('standard')}
               className={`p-4 rounded-xl border-2 text-left ${
-                mode === 'standard' ? 'border-navy-700 bg-navy-50' : 'border-slate-200'
+                mode === 'standard' ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
               }`}
             >
-              <div className="font-semibold text-sm text-slate-900">Standard Learning (5-Question Retry)</div>
-              <div className="text-xs text-slate-500 mt-0.5">Start fresh or resume your unfinished session.</div>
+              <div className="font-semibold text-sm text-slate-900">Standard Learning</div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                Round mastery for MCQs & Point checklist for 2M/3M.
+              </div>
             </button>
+
             <button
+              type="button"
+              onClick={() => {
+                setMode('interactive_2m');
+                setSelectedTypes(['very_short']);
+              }}
+              className={`p-4 rounded-xl border-2 text-left relative ${
+                mode === 'interactive_2m'
+                  ? 'border-emerald-600 bg-emerald-50/70'
+                  : 'border-slate-200 hover:border-emerald-300'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold mb-1.5">
+                <MousePointerClick className="w-3 h-3" /> NEW SECTION
+              </span>
+              <div className="font-semibold text-sm text-navy-900">
+                Interactive 2-Mark (W3Schools Style)
+              </div>
+              <div className="text-xs text-slate-600 mt-0.5">
+                Click-to-select & click-to-place blanks for 2-mark questions (
+                {(chapterScope === 'custom'
+                  ? chapters.filter((c) => selectedChapters.includes(c.id))
+                  : chapters
+                ).reduce(
+                  (s, c) => s + (c.verified_breakdown?.very_short ?? c.breakdown.very_short ?? 0),
+                  0
+                )}{' '}
+                questions).
+              </div>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setMode('incorrect_only')}
               className={`p-4 rounded-xl border-2 text-left ${
-                mode === 'incorrect_only' ? 'border-red-600 bg-red-50' : 'border-slate-200'
+                mode === 'incorrect_only' ? 'border-red-600 bg-red-50' : 'border-slate-200 hover:border-slate-300'
               }`}
             >
               <div className="font-semibold text-sm text-red-800">Incorrect Questions Only</div>
-              <div className="text-xs text-red-700/80 mt-0.5">Practice only questions you previously answered incorrectly.</div>
+              <div className="text-xs text-red-700/80 mt-0.5">
+                Practice only questions you previously answered incorrectly.
+              </div>
             </button>
+          </div>
+        </div>
+
+        {/* Question & Option Shuffling (4 Configurations) */}
+        <div>
+          <label className="text-sm font-bold text-navy-900 mb-2 flex items-center gap-1.5">
+            <Shuffle className="w-4 h-4 text-navy-700" />
+            4. Question & Answer Option Order
+          </label>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {(['original', 'mix_questions', 'mix_options', 'mix_both'] as ShuffleMode[]).map((sm) => {
+              const info = SHUFFLE_LABELS[sm];
+              const active = shuffleMode === sm;
+              return (
+                <button
+                  key={sm}
+                  type="button"
+                  onClick={() => setShuffleMode(sm)}
+                  className={`p-3.5 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${
+                    active ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div>
+                    <div className="font-semibold text-sm text-slate-900">{info.title}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">{info.sub}</div>
+                  </div>
+                  {active && <CheckCircle2 className="w-4 h-4 text-navy-700 shrink-0 mt-0.5" />}
+                </button>
+              );
+            })}
           </div>
         </div>
 
