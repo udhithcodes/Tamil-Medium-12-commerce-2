@@ -10,6 +10,8 @@ from app.models.entities import Chapter, LearningAttempt, LearningSession, Profi
 from app.schemas.dto import LearningAnswerRequest, LearningRetryRequest, LearningStartRequest
 from app.services.learning_service import (
     acknowledge_mcq_round_summary,
+    clear_unfinished_learning_sessions,
+    delete_learning_session,
     get_learning_session_result,
     serialize_session_state,
     start_learning_session,
@@ -146,6 +148,23 @@ def api_continue_mcq_round(
     db: Session = Depends(get_db),
 ):
     return acknowledge_mcq_round_summary(db, user.id, session_id)
+
+
+@router.delete("/sessions/{session_id}")
+def api_delete_learning_session(
+    session_id: str,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return delete_learning_session(db, user.id, session_id)
+
+
+@router.delete("/sessions")
+def api_clear_unfinished_learning_sessions(
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return clear_unfinished_learning_sessions(db, user.id)
 
 
 @router.get("/sessions/{session_id}/result")

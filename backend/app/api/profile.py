@@ -16,6 +16,7 @@ from app.models.entities import (
     Question,
 )
 from app.schemas.dto import ProfileSyncRequest
+from app.services.learning_service import build_learning_session_summary
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 
@@ -169,7 +170,13 @@ def get_profile_progress(
     recent_activity.sort(key=lambda x: x["timestamp"] or "", reverse=True)
 
     active_exam = next((e for e in exams if e.exam_status == "in_progress"), None)
-    active_learning = next((s for s in sessions if s.session_status == "in_progress"), None)
+    unfinished_learning = [s for s in sessions if s.session_status == "in_progress"]
+    active_learning = unfinished_learning[0] if unfinished_learning else None
+    active_learning_summary = None
+    if active_learning is not None:
+        active_learning_row = db.get(LearningSession, active_learning.id)
+        if active_learning_row is not None:
+            active_learning_summary = build_learning_session_summary(db, active_learning_row)
 
     return {
         "total_chapters": total_chapters,
@@ -189,6 +196,8 @@ def get_profile_progress(
         "active_exam_title": active_exam.exam_title if active_exam else None,
         "has_active_learning": active_learning is not None,
         "active_learning_id": active_learning.id if active_learning else None,
+        "unfinished_learning_count": len(unfinished_learning),
+        "active_learning_summary": active_learning_summary,
         "chapter_progress": chapter_progress,
         "recent_activity": recent_activity[:6],
     }

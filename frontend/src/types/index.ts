@@ -62,6 +62,26 @@ export interface ChapterSummary {
   };
 }
 
+export interface ActiveLearningSessionSummary {
+  id: string;
+  chapter_title: string;
+  mode: 'standard' | 'incorrect_only' | 'interactive_2m';
+  shuffle_mode: ShuffleMode;
+  learning_flow: 'batch_5' | 'mcq_rounds';
+  total_questions: number;
+  total_batches: number;
+  current_batch: number;
+  round_number: number;
+  round_total_questions: number;
+  round_answered_count: number;
+  round_current_index: number;
+  round_correct_count: number;
+  round_wrong_count: number;
+  retry_queue_count: number;
+  completed_count: number;
+  progress_percent: number;
+}
+
 export interface DashboardProgress {
   total_chapters: number;
   total_questions: number;
@@ -78,6 +98,8 @@ export interface DashboardProgress {
   active_exam_title: string | null;
   has_active_learning: boolean;
   active_learning_id: string | null;
+  unfinished_learning_count?: number;
+  active_learning_summary?: ActiveLearningSessionSummary | null;
   chapter_progress: Array<{
     chapter_id: string;
     chapter_number: number;

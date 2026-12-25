@@ -37,7 +37,7 @@ from app.core.config import get_settings  # noqa: E402
 from app.database.session import Base, SessionLocal, engine  # noqa: E402
 from app.database.seed import seed_database_if_empty  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models.entities import Exam, LearningSession, Question  # noqa: E402
+from app.models.entities import Exam, LearningAttempt, LearningSession, Question  # noqa: E402
 
 get_settings.cache_clear()
 
@@ -936,3 +936,115 @@ def test_interactive_2m_w3schools_section_and_retry_flow():
     assert curr["in_retry_phase"] is False
     assert curr["retry_queue"] == []
     assert curr["completed_count"] == 5
+
+
+def test_delete_and_clear_all_unfinished_learning_sessions():
+    # Clear any prior unfinished sessions for STUDENT_B and snapshot baseline stats
+    client.delete("/api/learning/sessions", headers=STUDENT_B)
+    baseline = client.get("/api/profile/progress", headers=STUDENT_B).json()
+
+    chapters = client.get("/api/chapters", headers=STUDENT_B).json()["chapters"]
+    ch1_id = chapters[0]["id"]
+
+    # 1. Start session 1 (Ch 1 MCQs) and submit 1 correct answer so attempt stats increase
+    s1 = client.post(
+        "/api/learning/start",
+        headers=STUDENT_B,
+        json={"chapter_ids": [ch1_id], "question_types": ["mcq"], "restart": True},
+    ).json()
+    q1 = s1["current_question"]
+    with SessionLocal() as db:
+        q1_key = db.get(Question, q1["id"]).correct_answer
+
+    ans1 = client.post(
+        "/api/learning/answer",
+        headers=STUDENT_B,
+        json={"session_id": s1["id"], "question_id": q1["id"], "selected_answer": q1_key},
+    )
+    assert ans1.status_code == 200
+
+    # 2. Start session 2 (Interactive 2-Mark with mix_both)
+    s2 = client.post(
+        "/api/learning/start",
+        headers=STUDENT_B,
+        json={"mode": "interactive_2m", "shuffle_mode": "mix_both", "restart": True},
+    ).json()
+
+    mid_progress = client.get("/api/profile/progress", headers=STUDENT_B).json()
+    assert mid_progress["has_active_learning"] is True
+    assert mid_progress["unfinished_learning_count"] == 2
+    assert mid_progress["active_learning_id"] == s2["id"]
+    assert mid_progress["active_learning_summary"]["mode"] == "interactive_2m"
+    assert mid_progress["active_learning_summary"]["shuffle_mode"] == "mix_both"
+    assert mid_progress["total_answered_attempts"] == baseline["total_answered_attempts"] + 1
+    assert mid_progress["correct_answers"] == baseline["correct_answers"] + 1
+
+    # 3. Cross-student isolation: STUDENT_A cannot delete STUDENT_B's session
+    forbidden = client.delete(f"/api/learning/sessions/{s1['id']}", headers=STUDENT_A)
+    assert forbidden.status_code == 404
+
+    # 4. Delete session 1 -> removes both session row & its LearningAttempt row and reverts stats
+    del_s1 = client.delete(f"/api/learning/sessions/{s1['id']}", headers=STUDENT_B)
+    assert del_s1.status_code == 200
+    assert del_s1.json() == {"deleted": True, "session_id": s1["id"]}
+
+    with SessionLocal() as db:
+        assert db.get(LearningSession, s1["id"]) is None
+        attempts_left = db.query(LearningAttempt).filter(LearningAttempt.session_id == s1["id"]).count()
+        assert attempts_left == 0
+
+    after_del_progress = client.get("/api/profile/progress", headers=STUDENT_B).json()
+    assert after_del_progress["unfinished_learning_count"] == 1
+    assert after_del_progress["active_learning_id"] == s2["id"]
+    assert after_del_progress["total_answered_attempts"] == baseline["total_answered_attempts"]
+    assert after_del_progress["correct_answers"] == baseline["correct_answers"]
+
+    # 5. Completed session protection: finish Chapter 1 MCQs and verify completed sessions cannot be deleted
+    s3 = client.post(
+        "/api/learning/start",
+        headers=STUDENT_B,
+        json={"chapter_ids": [ch1_id], "question_types": ["mcq"], "restart": True},
+    ).json()
+    curr = s3
+    while curr["session_status"] != "completed":
+        cq = curr["current_question"]
+        with SessionLocal() as db:
+            ans_key = db.get(Question, cq["id"]).correct_answer
+        fb = client.post(
+            "/api/learning/answer",
+            headers=STUDENT_B,
+            json={"session_id": curr["id"], "question_id": cq["id"], "selected_answer": ans_key},
+        ).json()
+        curr = fb["session"]
+    assert curr["session_status"] == "completed"
+
+    cannot_del_completed = client.delete(f"/api/learning/sessions/{s3['id']}", headers=STUDENT_B)
+    assert cannot_del_completed.status_code == 400
+
+    # 6. Create one more unfinished session, then Clear All -> removes only unfinished sessions
+    s4 = client.post(
+        "/api/learning/start",
+        headers=STUDENT_B,
+        json={"chapter_ids": [ch1_id], "question_types": ["short"], "restart": True},
+    ).json()
+
+    clear_res = client.delete("/api/learning/sessions", headers=STUDENT_B)
+    assert clear_res.status_code == 200
+    clear_data = clear_res.json()
+    assert clear_data["deleted_count"] == 2
+    assert set(clear_data["deleted_session_ids"]) == {s2["id"], s4["id"]}
+
+    resume_after = client.get("/api/learning/resume", headers=STUDENT_B).json()
+    assert resume_after["has_unfinished"] is False
+    assert resume_after["sessions"] == []
+
+    final_progress = client.get("/api/profile/progress", headers=STUDENT_B).json()
+    assert final_progress["has_active_learning"] is False
+    assert final_progress["active_learning_id"] is None
+    assert final_progress["active_learning_summary"] is None
+    assert final_progress["unfinished_learning_count"] == 0
+
+    with SessionLocal() as db:
+        assert db.get(LearningSession, s3["id"]) is not None
+        assert db.get(LearningSession, s2["id"]) is None
+        assert db.get(LearningSession, s4["id"]) is None

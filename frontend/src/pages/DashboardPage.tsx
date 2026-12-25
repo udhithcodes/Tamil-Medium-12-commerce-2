@@ -9,13 +9,21 @@ import {
   GraduationCap,
   Loader2,
   Play,
+  Trash2,
   TrendingUp,
   XCircle,
 } from 'lucide-react';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { useAuth } from '../contexts/AuthContext';
 import { apiRequest } from '../services/api';
 import type { DashboardProgress } from '../types';
-import { formatDateTime } from '../utils/format';
+import {
+  clearLearningSessionDrafts,
+  formatDateTime,
+  formatLearningConfirmDetails,
+  formatLearningProgressText,
+  SHUFFLE_MODE_LABELS,
+} from '../utils/format';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -24,22 +32,43 @@ export const DashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dismissedResume, setDismissedResume] = useState(false);
+  const [confirmDeleteLearning, setConfirmDeleteLearning] = useState(false);
+  const [deletingLearning, setDeletingLearning] = useState(false);
+  const [deleteLearningError, setDeleteLearningError] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await apiRequest<DashboardProgress>('/api/profile/progress');
       setData(res);
     } catch (err) {
       setError((err as Error).message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     load();
   }, []);
+
+  const handleDeleteActiveLearning = async () => {
+    if (!data?.active_learning_id) return;
+    const targetId = data.active_learning_id;
+    setDeletingLearning(true);
+    setDeleteLearningError(null);
+    try {
+      await apiRequest(`/api/learning/sessions/${targetId}`, { method: 'DELETE' });
+      clearLearningSessionDrafts([targetId]);
+      setConfirmDeleteLearning(false);
+      await load(true);
+    } catch (err) {
+      setDeleteLearningError((err as Error).message);
+      setConfirmDeleteLearning(false);
+    } finally {
+      setDeletingLearning(false);
+    }
+  };
 
   const handleSubmitActiveExam = async (examId: string) => {
     if (!window.confirm('Are you sure you want to submit this examination now?')) return;
@@ -105,20 +134,71 @@ export const DashboardPage: React.FC = () => {
 
       {/* Unfinished Learning Session Resume Banner */}
       {data.has_active_learning && data.active_learning_id && (
-        <div className="bg-navy-50 border border-navy-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <GraduationCap className="w-5 h-5 text-navy-700 shrink-0" />
-            <div className="text-sm">
-              <span className="font-semibold text-navy-900">Unfinished Learning Session:</span>{' '}
-              <span className="text-navy-700">Continue from where you stopped.</span>
+        <div className="bg-navy-50 border border-navy-200 rounded-2xl p-4 space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <GraduationCap className="w-5 h-5 text-navy-700 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-navy-900 flex flex-wrap items-center gap-2">
+                  <span>Unfinished Learning Session</span>
+                  {data.active_learning_summary?.mode === 'interactive_2m' && (
+                    <span className="px-2 py-0.5 rounded-full bg-navy-100 text-navy-800 text-[10px] font-bold">
+                      Interactive 2-Mark
+                    </span>
+                  )}
+                  {data.active_learning_summary?.shuffle_mode &&
+                    data.active_learning_summary.shuffle_mode !== 'original' && (
+                      <span className="px-2 py-0.5 rounded-full bg-white border border-navy-200 text-slate-700 text-[10px] font-semibold">
+                        {SHUFFLE_MODE_LABELS[data.active_learning_summary.shuffle_mode]?.title}
+                      </span>
+                    )}
+                  {(data.unfinished_learning_count ?? 0) > 1 && (
+                    <Link
+                      to="/learning/setup"
+                      className="px-2 py-0.5 rounded-full bg-white border border-navy-200 text-navy-700 hover:bg-navy-100 text-[10px] font-semibold"
+                    >
+                      {(data.unfinished_learning_count ?? 0)} saved in Setup
+                    </Link>
+                  )}
+                </div>
+                <p className="text-xs text-navy-700 mt-0.5 break-words">
+                  {data.active_learning_summary ? (
+                    <>
+                      <span className="font-medium">{data.active_learning_summary.chapter_title}</span>
+                      {' • '}
+                      {formatLearningProgressText(data.active_learning_summary)}
+                    </>
+                  ) : (
+                    'Continue from where you stopped.'
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={deletingLearning}
+                onClick={() => {
+                  setDeleteLearningError(null);
+                  setConfirmDeleteLearning(true);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-700 text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete
+              </button>
+              <Link
+                to={`/learning/session/${data.active_learning_id}`}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold whitespace-nowrap"
+              >
+                Continue <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
           </div>
-          <Link
-            to={`/learning/session/${data.active_learning_id}`}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold"
-          >
-            Continue <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          {deleteLearningError && (
+            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+              {deleteLearningError}
+            </div>
+          )}
         </div>
       )}
 
@@ -317,6 +397,21 @@ export const DashboardPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      <ConfirmModal
+        open={confirmDeleteLearning}
+        title="Delete unfinished learning session?"
+        description="This will permanently delete this unfinished session and revert any attempt history recorded inside it from your Dashboard statistics."
+        details={
+          data.active_learning_summary
+            ? formatLearningConfirmDetails(data.active_learning_summary)
+            : null
+        }
+        confirmLabel="Delete Session"
+        loading={deletingLearning}
+        onCancel={() => setConfirmDeleteLearning(false)}
+        onConfirm={handleDeleteActiveLearning}
+      />
     </div>
   );
 };

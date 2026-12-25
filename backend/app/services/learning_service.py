@@ -6,7 +6,7 @@ import re
 from collections import Counter
 from typing import Any
 from fastapi import HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.entities import Chapter, LearningAttempt, LearningSession, Question, utcnow
@@ -346,28 +346,13 @@ def serialize_learning_question(
     }
 
 
-def serialize_session_state(db: Session, session: LearningSession) -> dict[str, Any]:
+def build_learning_session_summary(db: Session, session: LearningSession) -> dict[str, Any]:
+    """Return lightweight metadata and progress counters for a learning session."""
     total_q = len(session.question_order or [])
     total_b = _total_batches(session.question_order or [])
     batch_state = session.batch_state or {}
     flow = batch_state.get("flow", "batch_5")
     shuffle_mode = batch_state.get("shuffle_mode", "original")
-    batch_ids = _get_batch_ids(session.question_order or [], session.current_batch)
-
-    current_q_payload = None
-    if session.current_question_id:
-        q = db.get(Question, session.current_question_id)
-        if q:
-            ch = db.get(Chapter, q.chapter_id)
-            spec = _build_interactive_2m_spec(db, q) if session.mode == "interactive_2m" else None
-            current_q_payload = serialize_learning_question(
-                q,
-                ch,
-                session_id=session.id,
-                shuffle_mode=shuffle_mode,
-                learning_mode=session.mode,
-                interactive_spec=spec,
-            )
 
     chapter_title = "All Chapters"
     if session.chapter_id:
@@ -376,8 +361,6 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
             chapter_title = f"Chapter {ch.chapter_number} – {ch.tamil_title}"
     elif session.chapter_ids and len(session.chapter_ids) > 1:
         chapter_title = f"{len(session.chapter_ids)} Chapters Selected"
-
-    completed_in_batch = [qid for qid in batch_ids if qid in (session.completed_questions or [])]
 
     round_number = int(batch_state.get("round_number", session.current_batch or 1))
     round_q_ids = list(batch_state.get("round_question_ids", session.question_order or []))
@@ -399,38 +382,82 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
         round_wrong_count = 0
         round_correct_count = 0
 
+    completed_count = len(session.completed_questions or [])
     return {
         "id": session.id,
-        "user_id": session.user_id,
-        "chapter_id": session.chapter_id,
-        "chapter_ids": session.chapter_ids,
         "chapter_title": chapter_title,
-        "question_types": session.question_types,
         "mode": session.mode,
         "shuffle_mode": shuffle_mode,
         "learning_flow": flow,
-        "session_status": session.session_status,
         "total_questions": total_q,
         "total_batches": total_b,
-        "batch_size": BATCH_SIZE,
         "current_batch": session.current_batch,
-        "batch_question_ids": batch_ids,
-        "batch_completed_ids": completed_in_batch,
-        "in_retry_phase": bool(batch_state.get("in_retry_phase", False)),
         "round_number": round_number,
         "round_total_questions": round_total,
         "round_answered_count": round_answered,
         "round_current_index": round_current_index,
         "round_correct_count": round_correct_count,
         "round_wrong_count": round_wrong_count,
+        "retry_queue_count": len(session.retry_queue or []),
+        "completed_count": completed_count,
+        "progress_percent": round((completed_count / total_q) * 100, 1) if total_q else 0.0,
+    }
+
+
+def serialize_session_state(db: Session, session: LearningSession) -> dict[str, Any]:
+    summary = build_learning_session_summary(db, session)
+    batch_state = session.batch_state or {}
+    batch_ids = _get_batch_ids(session.question_order or [], session.current_batch)
+
+    current_q_payload = None
+    if session.current_question_id:
+        q = db.get(Question, session.current_question_id)
+        if q:
+            ch = db.get(Chapter, q.chapter_id)
+            spec = _build_interactive_2m_spec(db, q) if session.mode == "interactive_2m" else None
+            current_q_payload = serialize_learning_question(
+                q,
+                ch,
+                session_id=session.id,
+                shuffle_mode=summary["shuffle_mode"],
+                learning_mode=session.mode,
+                interactive_spec=spec,
+            )
+
+    completed_in_batch = [qid for qid in batch_ids if qid in (session.completed_questions or [])]
+
+    return {
+        "id": session.id,
+        "user_id": session.user_id,
+        "chapter_id": session.chapter_id,
+        "chapter_ids": session.chapter_ids,
+        "chapter_title": summary["chapter_title"],
+        "question_types": session.question_types,
+        "mode": session.mode,
+        "shuffle_mode": summary["shuffle_mode"],
+        "learning_flow": summary["learning_flow"],
+        "session_status": session.session_status,
+        "total_questions": summary["total_questions"],
+        "total_batches": summary["total_batches"],
+        "batch_size": BATCH_SIZE,
+        "current_batch": session.current_batch,
+        "batch_question_ids": batch_ids,
+        "batch_completed_ids": completed_in_batch,
+        "in_retry_phase": bool(batch_state.get("in_retry_phase", False)),
+        "round_number": summary["round_number"],
+        "round_total_questions": summary["round_total_questions"],
+        "round_answered_count": summary["round_answered_count"],
+        "round_current_index": summary["round_current_index"],
+        "round_correct_count": summary["round_correct_count"],
+        "round_wrong_count": summary["round_wrong_count"],
         "pending_round_summary": batch_state.get("pending_round_summary"),
         "retry_queue": list(session.retry_queue or []),
         "completed_questions": list(session.completed_questions or []),
-        "completed_count": len(session.completed_questions or []),
+        "completed_count": summary["completed_count"],
         "first_attempt_correct_count": len(session.first_attempt_correct or []),
         "required_retry_count": len(session.required_retry_questions or []),
         "total_attempts": session.total_attempts,
-        "progress_percent": round((len(session.completed_questions or []) / total_q) * 100, 1) if total_q else 0.0,
+        "progress_percent": summary["progress_percent"],
         "current_question_id": session.current_question_id,
         "current_question": current_q_payload,
         "version": session.version,
@@ -1227,3 +1254,52 @@ def get_learning_session_result(db: Session, user_id: str, session_id: str) -> d
         "remaining_chapters": remaining_chapters,
         "chapter_ids": session.chapter_ids,
     }
+
+
+def delete_learning_session(db: Session, user_id: str, session_id: str) -> dict[str, Any]:
+    """Permanently delete a user's unfinished learning session and its saved attempts."""
+    session = db.get(LearningSession, session_id)
+    if not session or session.user_id != user_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Learning session not found.")
+    if session.session_status != "in_progress":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only unfinished learning sessions can be deleted.",
+        )
+
+    db.execute(
+        delete(LearningAttempt).where(
+            LearningAttempt.session_id == session.id,
+            LearningAttempt.user_id == user_id,
+        )
+    )
+    db.delete(session)
+    db.commit()
+    return {"deleted": True, "session_id": session_id}
+
+
+def clear_unfinished_learning_sessions(db: Session, user_id: str) -> dict[str, Any]:
+    """Permanently delete all unfinished learning sessions and their attempts for a user."""
+    deleted_ids = list(
+        db.scalars(
+            select(LearningSession.id).where(
+                LearningSession.user_id == user_id,
+                LearningSession.session_status == "in_progress",
+            )
+        ).all()
+    )
+    if deleted_ids:
+        db.execute(
+            delete(LearningAttempt).where(
+                LearningAttempt.session_id.in_(deleted_ids),
+                LearningAttempt.user_id == user_id,
+            )
+        )
+        db.execute(
+            delete(LearningSession).where(
+                LearningSession.id.in_(deleted_ids),
+                LearningSession.user_id == user_id,
+            )
+        )
+        db.commit()
+    return {"deleted_count": len(deleted_ids), "deleted_session_ids": deleted_ids}

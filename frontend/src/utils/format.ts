@@ -1,4 +1,66 @@
-import type { QuestionType } from '../types';
+import type { QuestionType, ShuffleMode } from '../types';
+
+export const SHUFFLE_MODE_LABELS: Record<ShuffleMode, { title: string; sub: string }> = {
+  original: {
+    title: 'Original Order (Default)',
+    sub: 'Textbook chapter order & original option order',
+  },
+  mix_questions: {
+    title: 'Mix Questions',
+    sub: 'Randomize question order; keep original option order',
+  },
+  mix_options: {
+    title: 'Mix Answer Options',
+    sub: 'Keep textbook question order; randomize answer options',
+  },
+  mix_both: {
+    title: 'Mix Both',
+    sub: 'Randomize both question order and answer options',
+  },
+};
+
+export function clearLearningSessionDrafts(sessionIds: string[]): void {
+  for (const id of sessionIds) {
+    try {
+      localStorage.removeItem(`tn_learning_draft_${id}`);
+    } catch {
+      // ignore storage access errors
+    }
+  }
+}
+
+export interface LearningSessionSummaryLike {
+  chapter_title: string;
+  mode: 'standard' | 'incorrect_only' | 'interactive_2m';
+  shuffle_mode?: ShuffleMode;
+  learning_flow?: 'batch_5' | 'mcq_rounds';
+  total_questions: number;
+  total_batches: number;
+  current_batch: number;
+  round_number?: number;
+  round_total_questions?: number;
+  round_answered_count?: number;
+  completed_count: number;
+  progress_percent: number;
+}
+
+export function formatLearningProgressText(s: LearningSessionSummaryLike): string {
+  if (s.learning_flow === 'mcq_rounds') {
+    return `Round ${s.round_number || s.current_batch} (${s.round_answered_count ?? 0}/${
+      s.round_total_questions ?? s.total_questions
+    }) • Mastered: ${s.completed_count}/${s.total_questions} (${s.progress_percent}%)`;
+  }
+  return `Batch ${s.current_batch}/${s.total_batches} • Completed: ${s.completed_count}/${s.total_questions} (${s.progress_percent}%)`;
+}
+
+export function formatLearningConfirmDetails(s: LearningSessionSummaryLike): string {
+  const tags: string[] = [s.chapter_title];
+  if (s.mode === 'interactive_2m') tags.push('Interactive 2-Mark');
+  if (s.shuffle_mode && s.shuffle_mode !== 'original') {
+    tags.push(SHUFFLE_MODE_LABELS[s.shuffle_mode]?.title || s.shuffle_mode);
+  }
+  return `${tags.join(' • ')} — ${formatLearningProgressText(s)}`;
+}
 
 export const QUESTION_TYPE_LABELS: Record<QuestionType, { ta: string; en: string; marks: number }> = {
   mcq: { ta: 'Multiple Choice (MCQ)', en: 'MCQ', marks: 1 },
