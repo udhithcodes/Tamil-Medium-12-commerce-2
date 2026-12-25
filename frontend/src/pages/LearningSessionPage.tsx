@@ -27,6 +27,12 @@ import type {
 } from '../types';
 import { QUESTION_TYPE_LABELS } from '../utils/format';
 
+const READING_CHECKBOX_LABELS = [
+  'Read 1st time',
+  'Read 2nd time',
+  'Read 3rd time',
+] as const;
+
 export const LearningSessionPage: React.FC = () => {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
@@ -40,6 +46,8 @@ export const LearningSessionPage: React.FC = () => {
   const [placedChips, setPlacedChips] = useState<Record<number, Interactive2MChipOption | null>>({});
   const [selectedChip, setSelectedChip] = useState<Interactive2MChipOption | null>(null);
   const [activeBlankIdx, setActiveBlankIdx] = useState<number | null>(null);
+  const [readingChecks, setReadingChecks] = useState<[boolean, boolean, boolean]>([false, false, false]);
+  const [readingDone, setReadingDone] = useState<boolean>(false);
   const [showHint, setShowHint] = useState<boolean>(false);
   const [revealedAnswer, setRevealedAnswer] = useState<boolean>(false);
   const [revealedAnswerText, setRevealedAnswerText] = useState<string | null>(null);
@@ -69,11 +77,21 @@ export const LearningSessionPage: React.FC = () => {
           const raw = localStorage.getItem(draftKey);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed.question_id === s.current_question_id) {
+            const attemptMatches =
+              parsed.attempt_count === undefined || parsed.attempt_count === s.total_attempts;
+            if (parsed.question_id === s.current_question_id && attemptMatches) {
               setSelectedOption(parsed.selectedOption || '');
               setDescriptiveInput(parsed.descriptiveInput || '');
               setPointChecks(parsed.pointChecks || {});
               setPlacedChips(parsed.placedChips || {});
+              if (Array.isArray(parsed.readingChecks) && parsed.readingChecks.length === 3) {
+                setReadingChecks([
+                  Boolean(parsed.readingChecks[0]),
+                  Boolean(parsed.readingChecks[1]),
+                  Boolean(parsed.readingChecks[2]),
+                ]);
+              }
+              setReadingDone(Boolean(parsed.readingDone));
             }
           }
         } catch {
@@ -93,16 +111,29 @@ export const LearningSessionPage: React.FC = () => {
         draftKey,
         JSON.stringify({
           question_id: currentQ.id,
+          attempt_count: session?.total_attempts ?? 0,
           selectedOption,
           descriptiveInput,
           pointChecks,
           placedChips,
+          readingChecks,
+          readingDone,
         })
       );
     } catch {
       // ignore
     }
-  }, [currentQ, selectedOption, descriptiveInput, pointChecks, placedChips, draftKey]);
+  }, [
+    currentQ,
+    selectedOption,
+    descriptiveInput,
+    pointChecks,
+    placedChips,
+    readingChecks,
+    readingDone,
+    session?.total_attempts,
+    draftKey,
+  ]);
 
   const submitAnswer = async (selfAssessedCorrect?: boolean) => {
     if (!session || !currentQ) return;
@@ -185,6 +216,8 @@ export const LearningSessionPage: React.FC = () => {
     setPlacedChips({});
     setSelectedChip(null);
     setActiveBlankIdx(null);
+    setReadingChecks([false, false, false]);
+    setReadingDone(false);
     setShowHint(false);
     setRevealedAnswer(false);
     setRevealedAnswerText(null);
@@ -584,6 +617,14 @@ export const LearningSessionPage: React.FC = () => {
   const isMcq = currentQ.question_type === 'mcq';
   const interactiveSpec = currentQ.interactive_2m || null;
   const isInteractive2M = Boolean(interactiveSpec && interactiveSpec.blank_count > 0);
+  const isInteractiveReadingMode = session.mode === 'interactive_2m';
+  const readingAnswerText = isInteractiveReadingMode
+    ? currentQ.reading_answer_text || revealedAnswerText || ''
+    : '';
+  const requiresReadingSession = Boolean(isInteractiveReadingMode && readingAnswerText.trim());
+  const isReadingPhase = requiresReadingSession && !readingDone && !feedback;
+  const readCount = readingChecks.filter(Boolean).length;
+  const allThreeRead = readingChecks[0] && readingChecks[1] && readingChecks[2];
   const answerPoints = currentQ.answer_points || [];
   const isPointChecklist =
     !isInteractive2M &&
@@ -861,8 +902,95 @@ export const LearningSessionPage: React.FC = () => {
           </div>
         )}
 
-        {/* Interactive W3Schools-Style Click-to-Place 2-Mark Questions */}
-        {isInteractive2M && interactiveSpec && (
+        {/* 3-Time Reading Session (Required before Fill-in-the-Blanks for 2M & 3M) */}
+        {isReadingPhase && (
+          <div className="rounded-2xl border-2 border-champagne/70 bg-ivory p-4 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-espresso text-ivory text-xs font-bold">
+                  <BookOpen className="w-3.5 h-3.5" /> Reading Session
+                </span>
+                <span className="text-xs sm:text-sm font-semibold text-espresso">
+                  Read the complete answer 3 times before filling in the blanks
+                </span>
+              </div>
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-bold tabular-nums border ${
+                  allThreeRead
+                    ? 'bg-emerald-100 border-emerald-300 text-emerald-800'
+                    : 'bg-sand-selected border-champagne/60 text-espresso'
+                }`}
+              >
+                {readCount} / 3 Completed
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-sand-border bg-cream p-4 sm:p-5 space-y-2">
+              <div className="text-xs font-bold text-espresso-secondary uppercase tracking-wide">
+                Complete Answer
+              </div>
+              <RichAnswerText text={readingAnswerText} className="text-sm sm:text-base" />
+            </div>
+
+            <div className="space-y-3">
+              <div className="text-xs font-semibold text-espresso-secondary">
+                Tick each checkbox after reading the answer once:
+              </div>
+              <div className="grid sm:grid-cols-3 gap-2.5">
+                {READING_CHECKBOX_LABELS.map((label, idx) => {
+                  const checked = readingChecks[idx];
+                  return (
+                    <label
+                      key={label}
+                      className={`flex items-center gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition-all select-none ${
+                        checked
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
+                          : 'border-sand-border bg-cream hover:border-champagne text-espresso'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setReadingChecks((prev) => {
+                            const next: [boolean, boolean, boolean] = [
+                              prev[0],
+                              prev[1],
+                              prev[2],
+                            ];
+                            next[idx] = !next[idx];
+                            return next;
+                          })
+                        }
+                        className="w-4 h-4 shrink-0"
+                      />
+                      <span className="text-sm font-semibold">{label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            {allThreeRead ? (
+              <button
+                type="button"
+                onClick={() => setReadingDone(true)}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold btn-primary"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                Done Reading
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <p className="text-xs text-espresso-secondary">
+                Tick all 3 checkboxes above to display the <strong>Done Reading</strong> button and unlock the fill-in-the-blanks activity.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Interactive Click-to-Place Blank-Filling Activity */}
+        {!isReadingPhase && isInteractive2M && interactiveSpec && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 bg-ivory border border-sand-border rounded-xl px-3.5 py-2.5">
               <div>
@@ -1203,7 +1331,7 @@ export const LearningSessionPage: React.FC = () => {
         )}
 
         {/* 5-Mark Long Answer (and fallback ordinary descriptive) Interface */}
-        {!isMcq && !isPointChecklist && !isInteractive2M && (
+        {!isReadingPhase && !isMcq && !isPointChecklist && !isInteractive2M && (
           <div className="space-y-4">
             <textarea
               value={descriptiveInput}

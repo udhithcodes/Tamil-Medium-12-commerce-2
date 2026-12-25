@@ -501,6 +501,7 @@ def serialize_learning_question(
             if q.question_type in ("very_short", "short") and learning_mode != "interactive_2m"
             else None
         ),
+        "reading_answer_text": q.answer_text if learning_mode == "interactive_2m" else None,
         "interactive_2m": interactive_payload,
         "source_page": q.source_page,
         "is_verified": q.is_verified,

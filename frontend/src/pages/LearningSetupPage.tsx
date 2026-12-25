@@ -361,7 +361,7 @@ export const LearningSetupPage: React.FC = () => {
               </label>
               <p className="text-xs text-slate-500 mt-0.5">
                 {interactiveTypes.length > 0
-                  ? `${getInteractiveBadgeLabel(interactiveTypes)} selected — click-to-select & click-to-place blanks.`
+                  ? `${getInteractiveBadgeLabel(interactiveTypes)} selected — read each answer 3 times, then complete click-to-place blanks.`
                   : selectedTypes.length === 0
                     ? 'Select one or more categories manually to start.'
                     : `${selectedTypes.length} ${selectedTypes.length === 1 ? 'category' : 'categories'} selected`}
@@ -449,13 +449,13 @@ export const LearningSetupPage: React.FC = () => {
                           qt: 'very_short' as const,
                           title: 'Interactive 2-Marks',
                           marksLabel: '2 marks each',
-                          desc: 'Click-to-select & click-to-place blanks for 2-mark questions.',
+                          desc: 'Read complete answer 3 times, then fill-in-the-blanks for 2-mark questions.',
                         },
                         {
                           qt: 'short' as const,
                           title: 'Interactive 3-Marks',
                           marksLabel: '3 marks each',
-                          desc: 'Click-to-select & click-to-place blanks for 3-mark questions.',
+                          desc: 'Read complete answer 3 times, then fill-in-the-blanks for 3-mark questions.',
                         },
                       ] as const
                     ).map((item) => {

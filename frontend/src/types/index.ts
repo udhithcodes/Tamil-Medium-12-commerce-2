@@ -155,6 +155,7 @@ export interface LearningQuestion {
   question_text: string;
   options?: QuestionOption[] | null;
   answer_points?: string[] | null;
+  reading_answer_text?: string | null;
   interactive_2m?: Interactive2MSpec | null;
   source_page?: number | null;
   is_verified: boolean;

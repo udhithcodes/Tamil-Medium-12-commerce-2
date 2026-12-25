@@ -836,6 +836,9 @@ def test_interactive_2m_w3schools_section_and_retry_flow():
                 assert pub["interactive_2m"]["blank_count"] == len(spec["expected_answers"])
                 assert len(pub["interactive_2m"]["options"]) == len(spec["raw_options"])
                 assert "expected_answers" not in pub["interactive_2m"]
+                assert pub["reading_answer_text"] == q.answer_text
+                std_pub = serialize_learning_question(q, None, learning_mode="standard")
+                assert std_pub["reading_answer_text"] is None
                 hints = pub["interactive_2m"].get("hints")
                 assert hints and hints["summary"] and len(hints["clues"]) == len(spec["expected_answers"])
 
@@ -1099,6 +1102,7 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
                 )
                 assert pub["interactive_2m"] is not None
                 assert "expected_answers" not in pub["interactive_2m"]
+                assert pub["reading_answer_text"] == q.answer_text
 
         assert kinds["list"] >= 10
         assert kinds["sentence"] >= 30
