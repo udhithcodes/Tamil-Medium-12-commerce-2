@@ -96,8 +96,8 @@ export const AdminQuestionsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900 flex items-center gap-2.5">
-            <Database className="w-7 h-7 text-navy-700" />
+          <h1 className="font-display text-2xl font-bold text-espresso flex items-center gap-2.5">
+            <Database className="w-7 h-7 text-espresso" />
             Question Bank Management ({total})
           </h1>
           <p className="text-sm text-slate-600 mt-0.5">
@@ -117,7 +117,7 @@ export const AdminQuestionsPage: React.FC = () => {
               is_published: true,
             })
           }
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold btn-primary"
         >
           <Plus className="w-4 h-4" /> Add Question
         </button>
@@ -172,7 +172,7 @@ export const AdminQuestionsPage: React.FC = () => {
       {/* Table */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
         {loading ? (
-          <div className="py-12 flex items-center justify-center gap-2 text-navy-800">
+          <div className="py-12 flex items-center justify-center gap-2 text-espresso">
             <Loader2 className="w-5 h-5 animate-spin" /> Loading...
           </div>
         ) : (
@@ -191,7 +191,7 @@ export const AdminQuestionsPage: React.FC = () => {
                 {questions.map((q) => (
                   <tr key={q.id} className="hover:bg-slate-50">
                     <td className="py-2.5 px-3 whitespace-nowrap text-xs">
-                      <div className="font-bold text-navy-900">Ch {q.chapter_number}</div>
+                      <div className="font-bold text-espresso">Ch {q.chapter_number}</div>
                       <div className="text-slate-500">
                         #{q.question_number} • p.{q.source_page ?? '-'}
                       </div>
@@ -215,7 +215,7 @@ export const AdminQuestionsPage: React.FC = () => {
                     <td className="py-2.5 px-3 text-right whitespace-nowrap">
                       <button
                         onClick={() => setEditing(q)}
-                        className="p-1.5 rounded-lg hover:bg-navy-50 text-navy-700 mr-1"
+                        className="p-1.5 rounded-lg hover:bg-sand-hover text-espresso mr-1"
                         title="Edit"
                       >
                         <Edit2 className="w-4 h-4" />
@@ -263,7 +263,7 @@ export const AdminQuestionsPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-navy-900">
+              <h2 className="font-display text-lg font-bold text-espresso">
                 {editing.id ? 'Edit Question' : 'Add New Question'}
               </h2>
               <button onClick={() => setEditing(null)} className="p-1.5 rounded-lg hover:bg-slate-100">
@@ -357,7 +357,7 @@ export const AdminQuestionsPage: React.FC = () => {
                   type="checkbox"
                   checked={Boolean(editing.is_verified)}
                   onChange={(e) => setEditing({ ...editing, is_verified: e.target.checked })}
-                  className="accent-navy-800"
+                  className=""
                 />
                 Verified
               </label>
@@ -366,7 +366,7 @@ export const AdminQuestionsPage: React.FC = () => {
                   type="checkbox"
                   checked={editing.is_published !== false}
                   onChange={(e) => setEditing({ ...editing, is_published: e.target.checked })}
-                  className="accent-navy-800"
+                  className=""
                 />
                 Published
               </label>
@@ -376,7 +376,7 @@ export const AdminQuestionsPage: React.FC = () => {
               <button
                 disabled={saving}
                 onClick={handleSave}
-                className="flex-1 py-3 rounded-xl bg-navy-800 hover:bg-navy-700 text-white font-semibold text-sm flex items-center justify-center gap-2"
+                className="flex-1 py-3 font-semibold text-sm flex items-center justify-center gap-2 btn-primary"
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                 Save Question

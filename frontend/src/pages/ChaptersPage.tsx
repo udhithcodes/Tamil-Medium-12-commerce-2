@@ -49,7 +49,7 @@ export const ChaptersPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 text-navy-800 gap-3">
+      <div className="flex items-center justify-center py-20 text-espresso gap-3">
         <Loader2 className="w-6 h-6 animate-spin" />
         <span>Loading chapters...</span>
       </div>
@@ -60,8 +60,8 @@ export const ChaptersPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">Chapter Selection</h1>
-          <p className="text-sm text-slate-600 mt-0.5">
+          <h1 className="font-display text-2xl font-bold text-espresso">Chapter Selection</h1>
+          <p className="text-sm text-espresso-secondary mt-0.5">
             All {chapters.length} chapters extracted from the study material PDF. Practice an individual chapter or select multiple chapters.
           </p>
         </div>
@@ -69,7 +69,7 @@ export const ChaptersPage: React.FC = () => {
           <button
             disabled={starting}
             onClick={() => startPractice([], 'standard')}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold btn-primary"
           >
             <BookOpen className="w-4 h-4" /> Full Syllabus (All 28)
           </button>
@@ -92,12 +92,12 @@ export const ChaptersPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by chapter number or Tamil title..."
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-navy-500"
+            className="w-full pl-9 pr-4 py-2 rounded-xl border border-sand-border bg-ivory text-sm"
           />
         </div>
         {selected.length > 0 && (
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-navy-800">
+            <span className="text-xs font-semibold text-espresso">
               {selected.length} chapter(s) selected
             </span>
             <button
@@ -124,63 +124,63 @@ export const ChaptersPage: React.FC = () => {
           return (
             <div
               key={ch.id}
-              className={`bg-white rounded-2xl border-2 p-5 transition-all flex flex-col justify-between ${isSelected ? 'border-navy-600 shadow-md' : 'border-slate-200 hover:border-navy-300'
+              className={`bg-cream rounded-2xl border-2 p-5 transition-all flex flex-col justify-between shadow-editorial ${isSelected ? 'border-espresso shadow-editorial-lg' : 'border-sand-border hover:border-champagne'
                 }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2 mb-3">
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-navy-900 text-white text-xs font-bold">
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-espresso text-ivory text-xs font-bold">
                     Chapter {ch.chapter_number}
                   </span>
                   <button
                     onClick={() => toggle(ch.id)}
-                    className="text-navy-700 hover:text-navy-900"
+                    className="text-espresso hover:text-espresso-secondary"
                     title="Select chapter"
                   >
                     {isSelected ? (
-                      <CheckSquare className="w-5 h-5 text-navy-700" />
+                      <CheckSquare className="w-5 h-5 text-espresso" />
                     ) : (
-                      <Square className="w-5 h-5 text-slate-400" />
+                      <Square className="w-5 h-5 text-taupe" />
                     )}
                   </button>
                 </div>
 
-                <h3 className="font-bold text-slate-900 text-base leading-snug mb-2">
+                <h3 className="font-bold text-espresso text-base leading-snug mb-2">
                   {ch.tamil_title}
                 </h3>
-                <div className="text-[11px] text-slate-500 mb-3">
+                <div className="text-[11px] text-espresso-secondary mb-3">
                   Pages: {ch.source_pages || '-'} • Total: {ch.verified_total_questions ?? ch.total_questions} questions
                 </div>
 
                 <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] mb-4">
-                  <div className="bg-slate-50 rounded-lg py-1.5">
-                    <div className="font-bold text-navy-800">{ch.verified_breakdown?.mcq ?? ch.breakdown.mcq}</div>
-                    <div className="text-slate-500">MCQ</div>
+                  <div className="bg-ivory border border-sand-border rounded-lg py-1.5">
+                    <div className="font-bold text-espresso">{ch.verified_breakdown?.mcq ?? ch.breakdown.mcq}</div>
+                    <div className="text-taupe">MCQ</div>
                   </div>
-                  <div className="bg-slate-50 rounded-lg py-1.5">
-                    <div className="font-bold text-navy-800">{ch.verified_breakdown?.very_short ?? ch.breakdown.very_short}</div>
-                    <div className="text-slate-500">2M</div>
+                  <div className="bg-ivory border border-sand-border rounded-lg py-1.5">
+                    <div className="font-bold text-espresso">{ch.verified_breakdown?.very_short ?? ch.breakdown.very_short}</div>
+                    <div className="text-taupe">2M</div>
                   </div>
-                  <div className="bg-slate-50 rounded-lg py-1.5">
-                    <div className="font-bold text-navy-800">{ch.verified_breakdown?.short ?? ch.breakdown.short}</div>
-                    <div className="text-slate-500">3M</div>
+                  <div className="bg-ivory border border-sand-border rounded-lg py-1.5">
+                    <div className="font-bold text-espresso">{ch.verified_breakdown?.short ?? ch.breakdown.short}</div>
+                    <div className="text-taupe">3M</div>
                   </div>
-                  <div className="bg-slate-50 rounded-lg py-1.5">
-                    <div className="font-bold text-navy-800">{ch.verified_breakdown?.long ?? ch.breakdown.long}</div>
-                    <div className="text-slate-500">5M</div>
+                  <div className="bg-ivory border border-sand-border rounded-lg py-1.5">
+                    <div className="font-bold text-espresso">{ch.verified_breakdown?.long ?? ch.breakdown.long}</div>
+                    <div className="text-taupe">5M</div>
                   </div>
                 </div>
 
                 <div className="mb-4">
                   <div className="flex justify-between text-xs mb-1">
-                    <span className="text-slate-600">
-                      Completed: <strong>{ch.completed_questions}</strong> | Remaining: <strong>{ch.remaining_questions}</strong>
+                    <span className="text-espresso-secondary">
+                      Completed: <strong className="text-espresso">{ch.completed_questions}</strong> | Remaining: <strong className="text-espresso">{ch.remaining_questions}</strong>
                     </span>
-                    <span className="font-bold text-navy-800 tabular-nums">{ch.progress_percent}%</span>
+                    <span className="font-bold text-espresso tabular-nums">{ch.progress_percent}%</span>
                   </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-sand-selected rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${ch.progress_percent >= 100 ? 'bg-emerald-500' : 'bg-navy-600'
+                      className={`h-full rounded-full transition-all duration-300 ${ch.progress_percent >= 100 ? 'bg-emerald-500' : 'bg-champagne'
                         }`}
                       style={{ width: `${Math.min(100, ch.progress_percent)}%` }}
                     />
@@ -190,7 +190,7 @@ export const ChaptersPage: React.FC = () => {
 
               <button
                 onClick={() => navigate(`/learning/setup?chapter=${ch.id}`)}
-                className="w-full py-2.5 rounded-xl bg-navy-50 hover:bg-navy-800 hover:text-white text-navy-800 text-xs font-semibold transition-colors"
+                className="w-full py-2.5 rounded-xl bg-sand-selected hover:bg-espresso hover:text-ivory text-espresso text-xs font-semibold transition-colors"
               >
                 Practice This Chapter →
               </button>

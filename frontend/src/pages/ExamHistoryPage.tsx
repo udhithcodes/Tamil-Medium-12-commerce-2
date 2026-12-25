@@ -17,7 +17,7 @@ export const ExamHistoryPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 gap-3 text-navy-800">
+      <div className="flex items-center justify-center py-20 gap-3 text-espresso">
         <Loader2 className="w-6 h-6 animate-spin" />
         <span>Loading exam history...</span>
       </div>
@@ -28,28 +28,28 @@ export const ExamHistoryPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900 flex items-center gap-2.5">
-            <History className="w-7 h-7 text-navy-700" />
+          <h1 className="font-display text-2xl font-bold text-espresso flex items-center gap-2.5">
+            <History className="w-7 h-7 text-espresso" />
             Exam History
           </h1>
-          <p className="text-sm text-slate-600 mt-0.5">
+          <p className="text-sm text-espresso-secondary mt-0.5">
             All your Real Examination attempts and permanently saved scorecards.
           </p>
         </div>
         <Link
           to="/exam/setup"
-          className="px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold"
+          className="px-4 py-2.5 text-xs font-semibold btn-primary"
         >
           + New Exam
         </Link>
       </div>
 
       {exams.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-          <p className="text-slate-600 text-sm">You have not taken any Real Exams yet.</p>
+        <div className="card-editorial p-12 text-center space-y-3">
+          <p className="text-espresso-secondary text-sm">You have not taken any Real Exams yet.</p>
           <Link
             to="/exam/setup"
-            className="inline-flex px-5 py-2.5 rounded-xl bg-navy-800 text-white text-sm font-semibold"
+            className="inline-flex px-5 py-2.5 text-sm font-semibold btn-primary"
           >
             Start First Real Exam
           </Link>
@@ -75,13 +75,12 @@ export const ExamHistoryPage: React.FC = () => {
                     <td className="py-3 px-4 font-medium text-slate-900">{ex.exam_title}</td>
                     <td className="py-3 px-4 text-center">
                       <span
-                        className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                          ex.exam_status === 'in_progress'
-                            ? 'bg-amber-100 text-amber-800'
-                            : ex.exam_status === 'expired'
-                              ? 'bg-red-100 text-red-800'
-                              : 'bg-emerald-100 text-emerald-800'
-                        }`}
+                        className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${ex.exam_status === 'in_progress'
+                          ? 'bg-amber-100 text-amber-800'
+                          : ex.exam_status === 'expired'
+                            ? 'bg-red-100 text-red-800'
+                            : 'bg-emerald-100 text-emerald-800'
+                          }`}
                       >
                         {ex.exam_status === 'in_progress'
                           ? 'In Progress'
@@ -94,24 +93,24 @@ export const ExamHistoryPage: React.FC = () => {
                     <td className="py-3 px-4 text-center tabular-nums font-semibold">
                       {ex.obtained_marks !== null ? `${ex.obtained_marks} / ${ex.total_marks}` : '-'}
                     </td>
-                    <td className="py-3 px-4 text-center tabular-nums font-bold text-navy-800">
+                    <td className="py-3 px-4 text-center tabular-nums font-bold text-espresso">
                       {ex.percentage !== null ? `${ex.percentage}%` : '-'}
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-500">
+                    <td className="py-3 px-4 text-xs text-espresso-secondary">
                       {formatDateTime(ex.submitted_at || ex.start_time)}
                     </td>
                     <td className="py-3 px-4 text-right">
                       {ex.exam_status === 'in_progress' ? (
                         <Link
                           to={`/exam/take/${ex.exam_id}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-navy-800 text-white text-xs font-semibold"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold btn-primary"
                         >
                           <Play className="w-3 h-3" /> Resume
                         </Link>
                       ) : (
                         <Link
                           to={`/exam/results/${ex.exam_id}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-navy-50 text-navy-800 hover:bg-navy-100 text-xs font-semibold"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sand-selected text-espresso hover:bg-champagne text-xs font-semibold transition-colors"
                         >
                           <Eye className="w-3 h-3" /> View Result
                         </Link>

@@ -45,7 +45,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   if (loading || !overview) {
     return (
-      <div className="flex items-center justify-center py-20 gap-3 text-navy-800">
+      <div className="flex items-center justify-center py-20 gap-3 text-espresso">
         <Loader2 className="w-6 h-6 animate-spin" />
         <span>Loading admin dashboard...</span>
       </div>
@@ -56,24 +56,24 @@ export const AdminDashboardPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900 flex items-center gap-2.5">
-            <ShieldCheck className="w-7 h-7 text-navy-700" />
+          <h1 className="font-display text-2xl font-bold text-espresso flex items-center gap-2.5">
+            <ShieldCheck className="w-7 h-7 text-espresso" />
             Admin Dashboard
           </h1>
-          <p className="text-sm text-slate-600 mt-0.5">
+          <p className="text-sm text-espresso-secondary mt-0.5">
             Question bank verification, PDF extraction audit, and student progress monitoring.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
             to="/admin/extraction"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold btn-secondary"
           >
             <FileSearch className="w-4 h-4" /> PDF Verification ({overview.flagged_for_review})
           </Link>
           <Link
             to="/admin/questions"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold btn-primary"
           >
             <Database className="w-4 h-4" /> Question Bank Management
           </Link>
@@ -107,8 +107,8 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Students Table */}
       <div className="bg-white rounded-2xl border border-slate-200 p-6">
-        <h2 className="text-lg font-bold text-navy-900 mb-4 flex items-center gap-2">
-          <Users className="w-5 h-5 text-navy-700" /> Students Progress
+        <h2 className="font-display text-lg font-bold text-espresso mb-4 flex items-center gap-2">
+          <Users className="w-5 h-5 text-espresso" /> Students Progress
         </h2>
         {students.length === 0 ? (
           <p className="text-sm text-slate-500">No students have signed in yet.</p>
@@ -133,7 +133,7 @@ export const AdminDashboardPage: React.FC = () => {
                       {s.completed_questions} / {s.total_questions} ({s.learning_percentage}%)
                     </td>
                     <td className="py-2.5 px-3 text-center tabular-nums">{s.exams_taken}</td>
-                    <td className="py-2.5 px-3 text-center font-bold text-navy-800 tabular-nums">
+                    <td className="py-2.5 px-3 text-center font-bold text-espresso tabular-nums">
                       {s.latest_exam_percentage !== null ? `${s.latest_exam_percentage}%` : '-'}
                     </td>
                   </tr>
@@ -150,7 +150,7 @@ export const AdminDashboardPage: React.FC = () => {
 const AdminStat: React.FC<{ label: string; value: number; tone?: string }> = ({
   label,
   value,
-  tone = 'text-navy-900',
+  tone = 'text-espresso',
 }) => (
   <div className="bg-white rounded-2xl border border-slate-200 p-5">
     <div className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</div>

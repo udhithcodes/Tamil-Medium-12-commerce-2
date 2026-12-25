@@ -274,7 +274,7 @@ export const LearningSessionPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 text-navy-800 gap-3">
+      <div className="flex items-center justify-center py-20 text-espresso gap-3">
         <Loader2 className="w-6 h-6 animate-spin" />
         <span>Resuming from where you stopped...</span>
       </div>
@@ -304,8 +304,8 @@ export const LearningSessionPage: React.FC = () => {
         <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
-              <div className="text-xs font-semibold text-navy-700">{session.chapter_title}</div>
-              <h1 className="text-xl sm:text-2xl font-bold text-navy-900 mt-0.5">
+              <div className="text-xs font-semibold text-espresso-secondary">{session.chapter_title}</div>
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-espresso mt-0.5">
                 Round {activeRoundSummary.round_number} Complete ({activeRoundSummary.total_in_round} Questions)
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 mt-1">
@@ -328,7 +328,7 @@ export const LearningSessionPage: React.FC = () => {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-center">
-              <div className="text-2xl font-bold text-navy-900 tabular-nums">
+              <div className="text-2xl font-bold text-espresso tabular-nums">
                 {activeRoundSummary.total_in_round}
               </div>
               <div className="text-xs text-slate-600 mt-0.5">Asked in Round {activeRoundSummary.round_number}</div>
@@ -345,17 +345,17 @@ export const LearningSessionPage: React.FC = () => {
               </div>
               <div className="text-xs font-semibold text-red-900 mt-0.5">Incorrect (Repeat Next)</div>
             </div>
-            <div className="rounded-xl border border-navy-200 bg-navy-50/60 p-3.5 text-center">
-              <div className="text-2xl font-bold text-navy-900 tabular-nums">
+            <div className="rounded-xl border border-champagne bg-sand-selected p-3.5 text-center">
+              <div className="text-2xl font-bold text-espresso tabular-nums">
                 {activeRoundSummary.overall_completed}/{activeRoundSummary.overall_total}
               </div>
-              <div className="text-xs text-navy-800 mt-0.5">Mastered ({activeRoundSummary.accuracy_percent}%)</div>
+              <div className="text-xs text-espresso-secondary mt-0.5">Mastered ({activeRoundSummary.accuracy_percent}%)</div>
             </div>
           </div>
 
           {activeRoundSummary.wrong_questions.length > 0 && (
             <div className="space-y-2.5">
-              <h2 className="text-sm font-bold text-navy-900">
+              <h2 className="text-sm font-bold text-espresso">
                 Incorrect Questions Selected for Round {activeRoundSummary.next_round_number} ({activeRoundSummary.wrong_questions.length})
               </h2>
               <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
@@ -367,8 +367,8 @@ export const LearningSessionPage: React.FC = () => {
                     <span className="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold shrink-0">
                       #{idx + 1}
                     </span>
-                    <div className="min-w-0 text-xs sm:text-sm text-slate-900">
-                      <span className="font-semibold text-navy-800 mr-1.5">
+                    <div className="min-w-0 text-xs sm:text-sm text-espresso">
+                      <span className="font-semibold text-espresso-secondary mr-1.5">
                         Ch {wq.chapter_number} • Q{wq.question_number}:
                       </span>
                       <span className="break-words">{wq.question_text}</span>
@@ -400,7 +400,7 @@ export const LearningSessionPage: React.FC = () => {
         </div>
 
         <div className="text-center">
-          <Link to="/dashboard" className="text-xs text-slate-500 hover:text-navy-800 underline">
+          <Link to="/dashboard" className="text-xs text-espresso-secondary hover:text-espresso underline">
             Return to Dashboard (progress is saved automatically)
           </Link>
         </div>
@@ -415,8 +415,8 @@ export const LearningSessionPage: React.FC = () => {
         <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
-              <div className="text-xs font-semibold text-navy-700">{session.chapter_title}</div>
-              <h1 className="text-xl sm:text-2xl font-bold text-navy-900 mt-0.5">
+              <div className="text-xs font-semibold text-espresso-secondary">{session.chapter_title}</div>
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-espresso mt-0.5">
                 Batch {activeBatchSummary.batch_number} Summary ({activeBatchSummary.total_questions} Questions)
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 mt-1">
@@ -473,7 +473,7 @@ export const LearningSessionPage: React.FC = () => {
 
           {/* Per-Question Breakdown in Batch */}
           <div className="space-y-3">
-            <h2 className="text-sm font-bold text-navy-900">Question-by-Question Check</h2>
+            <h2 className="text-sm font-bold text-espresso">Question-by-Question Check</h2>
             {activeBatchSummary.items.map((item) => (
               <div
                 key={item.question_id}
@@ -484,7 +484,7 @@ export const LearningSessionPage: React.FC = () => {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                    <span className="px-2 py-0.5 rounded-md bg-navy-900 text-white text-xs font-bold shrink-0">
+                    <span className="px-2 py-0.5 rounded-md bg-espresso text-ivory text-xs font-bold shrink-0">
                       Q{item.order_in_batch}
                     </span>
                     <div className="min-w-0">
@@ -545,9 +545,9 @@ export const LearningSessionPage: React.FC = () => {
 
           <button
             onClick={handleContinueFromBatchSummary}
-            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-white text-sm font-bold ${activeBatchSummary.has_retry_questions
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-ivory text-sm font-bold ${activeBatchSummary.has_retry_questions
               ? 'bg-red-600 hover:bg-red-700'
-              : 'bg-navy-900 hover:bg-navy-800'
+              : 'bg-espresso hover:bg-espresso-hover'
               }`}
           >
             {activeBatchSummary.session_completed ? (
@@ -569,7 +569,7 @@ export const LearningSessionPage: React.FC = () => {
         </div>
 
         <div className="text-center">
-          <Link to="/dashboard" className="text-xs text-slate-500 hover:text-navy-800 underline">
+          <Link to="/dashboard" className="text-xs text-espresso-secondary hover:text-espresso underline">
             Return to Dashboard (progress is saved automatically)
           </Link>
         </div>
@@ -660,7 +660,7 @@ export const LearningSessionPage: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="text-xs font-semibold text-navy-700">{session.chapter_title}</div>
+            <div className="text-xs font-semibold text-espresso-secondary">{session.chapter_title}</div>
             {isMcqRounds ? (
               <div className="text-sm font-bold text-slate-900 mt-0.5 flex flex-wrap items-center gap-2">
                 <span>
@@ -687,7 +687,7 @@ export const LearningSessionPage: React.FC = () => {
             <div className="text-xs text-slate-500">
               {isMcqRounds ? 'Mastered Overall' : 'Overall Progress'}
             </div>
-            <div className="text-base font-bold text-navy-900 tabular-nums">
+            <div className="text-base font-bold text-espresso tabular-nums">
               {displaySession.completed_count} / {displaySession.total_questions} ({displaySession.progress_percent}%)
             </div>
           </div>
@@ -722,8 +722,8 @@ export const LearningSessionPage: React.FC = () => {
                     : inRetry
                       ? 'bg-red-50 border-red-400 text-red-700'
                       : isCurrent
-                        ? 'bg-navy-800 border-navy-800 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-600'
+                        ? 'bg-espresso border-espresso text-ivory'
+                        : 'bg-ivory border-sand-border text-espresso-secondary'
                     }`}
                 >
                   {done ? (
@@ -757,9 +757,9 @@ export const LearningSessionPage: React.FC = () => {
         )}
 
         {/* Overall Progress Track */}
-        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+        <div className="w-full h-2 bg-sand-selected rounded-full overflow-hidden">
           <div
-            className="h-full bg-navy-700 rounded-full transition-all duration-300"
+            className="h-full bg-champagne rounded-full transition-all duration-300"
             style={{ width: `${Math.min(100, displaySession.progress_percent)}%` }}
           />
         </div>
@@ -787,10 +787,10 @@ export const LearningSessionPage: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-8 shadow-sm space-y-5 sm:space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg bg-navy-900 text-white text-xs font-bold">
+            <span className="px-2.5 py-1 rounded-lg bg-espresso text-ivory text-xs font-bold">
               Chapter {currentQ.chapter_number}
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-navy-50 text-navy-800 text-xs font-semibold">
+            <span className="px-2.5 py-1 rounded-lg bg-sand-selected text-espresso text-xs font-semibold">
               {typeInfo.ta} • Q{currentQ.question_number}
             </span>
             <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold">
@@ -836,8 +836,8 @@ export const LearningSessionPage: React.FC = () => {
                     : showWrong
                       ? 'border-red-500 bg-red-50 text-red-950'
                       : isSelected
-                        ? 'border-navy-700 bg-navy-50 text-navy-950'
-                        : 'border-slate-200 hover:border-navy-300 bg-white'
+                        ? 'border-espresso bg-sand-selected text-espresso'
+                        : 'border-sand-border hover:border-champagne bg-ivory'
                     }`}
                 >
                   <span
@@ -846,8 +846,8 @@ export const LearningSessionPage: React.FC = () => {
                       : showWrong
                         ? 'bg-red-600 text-white'
                         : isSelected
-                          ? 'bg-navy-800 text-white'
-                          : 'bg-slate-100 text-slate-700'
+                          ? 'bg-espresso text-ivory'
+                          : 'bg-sand-hover text-espresso'
                       }`}
                   >
                     {opt.display_key || opt.key}
@@ -864,9 +864,9 @@ export const LearningSessionPage: React.FC = () => {
         {/* Interactive W3Schools-Style Click-to-Place 2-Mark Questions */}
         {isInteractive2M && interactiveSpec && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-navy-50/80 border border-navy-100 rounded-xl px-3.5 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-ivory border border-sand-border rounded-xl px-3.5 py-2.5">
               <div>
-                <div className="text-xs sm:text-sm font-bold text-navy-900">
+                <div className="text-xs sm:text-sm font-bold text-espresso">
                   Complete the Answer ({interactiveSpec.blank_count} Blanks)
                 </div>
                 <div className="text-[11px] text-slate-600">
@@ -910,7 +910,7 @@ export const LearningSessionPage: React.FC = () => {
                     : false;
                   return (
                     <div key={bIdx} className="flex items-center gap-3">
-                      <span className="w-6 h-6 rounded-lg bg-navy-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 rounded-lg bg-espresso text-ivory text-xs font-bold flex items-center justify-center shrink-0">
                         {bIdx + 1}
                       </span>
                       <button
@@ -924,10 +924,10 @@ export const LearningSessionPage: React.FC = () => {
                               ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                               : 'border-red-400 bg-red-50 text-red-950'
                             : placed
-                              ? 'border-navy-600 bg-white text-navy-950 shadow-sm hover:border-red-400'
+                              ? 'border-espresso bg-sand-selected text-espresso shadow-sm hover:border-red-400'
                               : isTarget || selectedChip
                                 ? 'border-amber-500 border-dashed bg-amber-50/70 text-amber-800 animate-pulse'
-                                : 'border-navy-300 border-dashed bg-white text-slate-400 hover:border-navy-500'
+                                : 'border-champagne border-dashed bg-ivory text-taupe hover:border-espresso'
                         }`}
                       >
                         <span className="break-words min-w-0">
@@ -973,16 +973,16 @@ export const LearningSessionPage: React.FC = () => {
                               ? 'border-emerald-500 bg-emerald-100 text-emerald-950'
                               : 'border-red-400 bg-red-100 text-red-950'
                             : placed
-                              ? 'border-navy-600 bg-navy-100 text-navy-950 shadow-sm hover:border-red-400'
+                              ? 'border-espresso bg-sand-selected text-espresso shadow-sm hover:border-red-400'
                               : isTarget || selectedChip
                                 ? 'border-amber-500 border-dashed bg-amber-50 text-amber-800'
-                                : 'border-navy-300 border-dashed bg-white text-slate-400 hover:border-navy-500'
+                                : 'border-champagne border-dashed bg-ivory text-taupe hover:border-espresso'
                         }`}
                       >
                         <span className="break-words">
                           {placed ? placed.text : `Blank ${bIdx + 1}`}
                         </span>
-                        {placed && !feedback && <X className="w-3.5 h-3.5 text-navy-700 shrink-0" />}
+                        {placed && !feedback && <X className="w-3.5 h-3.5 text-espresso-secondary shrink-0" />}
                       </button>{' '}
                     </React.Fragment>
                   );
@@ -1012,8 +1012,8 @@ export const LearningSessionPage: React.FC = () => {
                             type="button"
                             onClick={() => handleChipClick(chip)}
                             className={`px-3.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-semibold transition-all ${isChosen
-                              ? 'border-navy-800 bg-navy-900 text-white shadow-md ring-2 ring-navy-300'
-                              : 'border-slate-300 bg-slate-50 hover:border-navy-500 hover:bg-navy-50 text-slate-800'
+                              ? 'border-espresso bg-espresso text-ivory shadow-md ring-2 ring-champagne'
+                              : 'border-sand-border bg-ivory hover:border-champagne hover:bg-sand-hover text-espresso'
                               }`}
                           >
                             {chip.text}
@@ -1031,7 +1031,7 @@ export const LearningSessionPage: React.FC = () => {
                   type="button"
                   disabled={submitting || !allInteractiveBlanksFilled}
                   onClick={() => void submitAnswer()}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-navy-800 hover:bg-navy-700 text-white font-semibold text-sm disabled:opacity-50"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold btn-primary disabled:opacity-50"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   {allInteractiveBlanksFilled
@@ -1044,11 +1044,10 @@ export const LearningSessionPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowHint((v) => !v)}
-                  className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold border transition-colors ${
-                    showHint
-                      ? 'bg-amber-100 border-amber-400 text-amber-950'
-                      : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
-                  }`}
+                  className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold border transition-colors ${showHint
+                    ? 'bg-amber-100 border-amber-400 text-amber-950'
+                    : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+                    }`}
                 >
                   <Lightbulb className="w-4 h-4 text-amber-600 shrink-0" />
                   {showHint ? 'Hide Hint' : 'Show Hint'}
@@ -1080,9 +1079,9 @@ export const LearningSessionPage: React.FC = () => {
         {/* 2-Mark & 3-Mark Point/Line-by-Line Yes/No Verification Checklist (No Writing Box) */}
         {isPointChecklist && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-navy-50/70 border border-navy-100 rounded-xl px-3.5 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-ivory border border-sand-border rounded-xl px-3.5 py-2.5">
               <div>
-                <div className="text-xs sm:text-sm font-bold text-navy-900">
+                <div className="text-xs sm:text-sm font-bold text-espresso">
                   {answerPoints.length <= 2
                     ? `Answer ${answerPoints.length === 1 ? 'Line (1 Line)' : 'Lines (2 Lines)'}`
                     : `Answer Points (${answerPoints.length} Points)`}
@@ -1117,7 +1116,7 @@ export const LearningSessionPage: React.FC = () => {
                       }`}
                   >
                     <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                      <span className="w-6 h-6 rounded-lg bg-navy-900 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="w-6 h-6 rounded-lg bg-espresso text-ivory text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
                       <p className="text-sm sm:text-base font-medium text-slate-900 whitespace-pre-line break-words min-w-0">
@@ -1166,7 +1165,7 @@ export const LearningSessionPage: React.FC = () => {
                   type="button"
                   disabled={submitting || remainingPointsToTick > 0}
                   onClick={() => void submitAnswer()}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-navy-800 hover:bg-navy-700 text-white font-semibold text-sm disabled:opacity-50"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold btn-primary disabled:opacity-50"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   {remainingPointsToTick > 0
@@ -1181,7 +1180,7 @@ export const LearningSessionPage: React.FC = () => {
                 type="button"
                 disabled={loadingReveal}
                 onClick={() => void toggleRevealSourceAnswer()}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-navy-50 hover:bg-navy-100 text-navy-800 text-sm font-semibold border border-navy-200 disabled:opacity-60"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-sand-selected hover:bg-champagne text-espresso text-sm font-semibold border border-champagne transition-colors disabled:opacity-60"
               >
                 {loadingReveal ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1196,7 +1195,7 @@ export const LearningSessionPage: React.FC = () => {
 
             {revealedAnswer && revealedAnswerText && (
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5">
-                <div className="text-xs font-bold text-navy-800 mb-2">
+                <div className="text-xs font-bold text-espresso mb-2">
                   Source Study Material Answer:
                 </div>
                 <RichAnswerText text={revealedAnswerText} className="text-sm" />
@@ -1214,14 +1213,14 @@ export const LearningSessionPage: React.FC = () => {
               onChange={(e) => setDescriptiveInput(e.target.value)}
               rows={currentQ.question_type === 'long' ? 7 : 4}
               placeholder="Write your practice answer in Tamil here (or reveal the official textbook answer directly to self-assess)..."
-              className="w-full p-4 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-500"
+              className="w-full p-4 rounded-xl border border-sand-border bg-ivory text-sm"
             />
             {!revealedAnswer && !feedback && (
               <button
                 type="button"
                 disabled={loadingReveal}
                 onClick={() => void toggleRevealSourceAnswer()}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-navy-50 hover:bg-navy-100 text-navy-800 text-sm font-semibold border border-navy-200 disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sand-selected hover:bg-champagne text-espresso text-sm font-semibold border border-champagne transition-colors disabled:opacity-60"
               >
                 {loadingReveal ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
                 Reveal Source Answer
@@ -1231,7 +1230,7 @@ export const LearningSessionPage: React.FC = () => {
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-4">
                 {revealedAnswerText && (
                   <div className="bg-white rounded-xl p-4 border border-slate-200">
-                    <div className="text-xs font-bold text-navy-800 mb-2">
+                    <div className="text-xs font-bold text-espresso mb-2">
                       Source Study Material Answer:
                     </div>
                     <RichAnswerText text={revealedAnswerText} className="text-sm" />
@@ -1272,7 +1271,7 @@ export const LearningSessionPage: React.FC = () => {
           <button
             disabled={submitting || !selectedOption}
             onClick={() => submitAnswer()}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white font-semibold text-sm disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-8 py-3.5 text-sm font-semibold disabled:opacity-50 flex items-center justify-center gap-2 btn-primary"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
             Submit Answer
@@ -1328,11 +1327,10 @@ export const LearningSessionPage: React.FC = () => {
                       {feedback.interactive_feedback.items.map((item) => (
                         <div
                           key={item.blank_number}
-                          className={`rounded-lg border px-3 py-2 text-xs sm:text-sm flex flex-wrap items-start justify-between gap-2 ${
-                            item.is_correct
-                              ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                              : 'bg-red-50 border-red-200 text-red-950'
-                          }`}
+                          className={`rounded-lg border px-3 py-2 text-xs sm:text-sm flex flex-wrap items-start justify-between gap-2 ${item.is_correct
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                            : 'bg-red-50 border-red-200 text-red-950'
+                            }`}
                         >
                           <div className="flex items-start gap-2 min-w-0 flex-1">
                             {item.is_correct ? (
@@ -1407,7 +1405,7 @@ export const LearningSessionPage: React.FC = () => {
 
             {feedback.answer_text && (
               <div className="bg-white rounded-xl p-4 border border-slate-200">
-                <div className="text-xs font-bold text-navy-800 mb-2">
+                <div className="text-xs font-bold text-espresso mb-2">
                   Source Study Material Answer:
                 </div>
                 <RichAnswerText text={feedback.answer_text} className="text-sm" />
@@ -1417,7 +1415,7 @@ export const LearningSessionPage: React.FC = () => {
             <div className="flex flex-wrap gap-3 pt-1">
               <button
                 onClick={handleNextQuestion}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold"
+                className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold btn-primary"
               >
                 {feedback.round_summary
                   ? `View Round ${feedback.round_summary.round_number} Summary (${feedback.round_summary.total_in_round} Questions)`
@@ -1434,7 +1432,7 @@ export const LearningSessionPage: React.FC = () => {
       </div>
 
       <div className="text-center">
-        <Link to="/dashboard" className="text-xs text-slate-500 hover:text-navy-800 underline">
+        <Link to="/dashboard" className="text-xs text-espresso-secondary hover:text-espresso underline">
           Return to Dashboard (progress is saved automatically)
         </Link>
       </div>

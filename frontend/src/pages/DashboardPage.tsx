@@ -79,7 +79,7 @@ export const DashboardPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 text-navy-800 gap-3">
+      <div className="flex items-center justify-center py-20 text-espresso gap-3">
         <Loader2 className="w-6 h-6 animate-spin" />
         <span>Loading dashboard...</span>
       </div>
@@ -113,7 +113,7 @@ export const DashboardPage: React.FC = () => {
           <div className="flex flex-wrap gap-2 shrink-0">
             <Link
               to={`/exam/take/${data.active_exam_id}`}
-              className="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold flex items-center gap-1.5"
+              className="px-4 py-2 text-xs font-semibold flex items-center gap-1.5 btn-primary"
             >
               <Play className="w-3.5 h-3.5" /> Continue Examination
             </Link>
@@ -135,34 +135,36 @@ export const DashboardPage: React.FC = () => {
 
       {/* Unfinished Learning Session Resume Banner */}
       {data.has_active_learning && data.active_learning_id && (
-        <div className="bg-navy-50 border border-navy-200 rounded-2xl p-4 space-y-2.5">
+        <div className="bg-ivory border border-champagne rounded-2xl p-4 space-y-2.5 shadow-editorial">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
-              <GraduationCap className="w-5 h-5 text-navy-700 shrink-0 mt-0.5" />
+              <div className="w-9 h-9 rounded-xl bg-sand-selected flex items-center justify-center shrink-0">
+                <GraduationCap className="w-5 h-5 text-espresso" />
+              </div>
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-navy-900 flex flex-wrap items-center gap-2">
+                <div className="text-sm font-semibold text-espresso flex flex-wrap items-center gap-2">
                   <span>Unfinished Learning Session</span>
                   {data.active_learning_summary?.mode === 'interactive_2m' && (
-                    <span className="px-2 py-0.5 rounded-full bg-navy-100 text-navy-800 text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-sand-selected text-espresso border border-champagne/60 text-[10px] font-bold">
                       {getInteractiveBadgeLabel(data.active_learning_summary.question_types)}
                     </span>
                   )}
                   {data.active_learning_summary?.shuffle_mode &&
                     data.active_learning_summary.shuffle_mode !== 'original' && (
-                      <span className="px-2 py-0.5 rounded-full bg-white border border-navy-200 text-slate-700 text-[10px] font-semibold">
+                      <span className="px-2 py-0.5 rounded-full bg-cream border border-sand-border text-espresso-secondary text-[10px] font-semibold">
                         {SHUFFLE_MODE_LABELS[data.active_learning_summary.shuffle_mode]?.title}
                       </span>
                     )}
                   {(data.unfinished_learning_count ?? 0) > 1 && (
                     <Link
                       to="/learning/setup"
-                      className="px-2 py-0.5 rounded-full bg-white border border-navy-200 text-navy-700 hover:bg-navy-100 text-[10px] font-semibold"
+                      className="px-2 py-0.5 rounded-full bg-cream border border-sand-border text-espresso hover:bg-sand-hover text-[10px] font-semibold"
                     >
                       {(data.unfinished_learning_count ?? 0)} saved in Setup
                     </Link>
                   )}
                 </div>
-                <p className="text-xs text-navy-700 mt-0.5 break-words">
+                <p className="text-xs text-espresso-secondary mt-0.5 break-words">
                   {data.active_learning_summary ? (
                     <>
                       <span className="font-medium">{data.active_learning_summary.chapter_title}</span>
@@ -189,7 +191,7 @@ export const DashboardPage: React.FC = () => {
               </button>
               <Link
                 to={`/learning/session/${data.active_learning_id}`}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold whitespace-nowrap btn-primary"
               >
                 Continue <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -204,29 +206,29 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {/* Welcome Hero */}
-      <div className="bg-navy-900 text-white rounded-3xl p-5 sm:p-8 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
+      <div className="bg-espresso text-ivory rounded-3xl p-5 sm:p-8 shadow-editorial-lg flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
         <div className="space-y-2 min-w-0">
-          <p className="text-navy-200 text-xs font-medium tracking-wide">
+          <p className="text-champagne text-xs font-semibold tracking-wider uppercase">
             Tamil Nadu Class 12 Commerce – Tamil Medium (2026–2027)
           </p>
-          <h1 className="text-xl sm:text-3xl font-bold break-words">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold break-words text-ivory">
             Welcome, {user?.full_name || 'Student'}!
           </h1>
-          <p className="text-navy-200 text-sm max-w-xl">
+          <p className="text-[#E3D8CA] text-sm max-w-xl leading-relaxed">
             Practice all {data.total_questions} official PDF questions across {data.total_chapters} chapters using the 5-question retry system, or take realistic timed examinations.
           </p>
         </div>
         <div className="flex flex-col sm:flex-row flex-wrap gap-3 shrink-0 w-full lg:w-auto">
           <Link
             to={data.active_learning_id ? `/learning/session/${data.active_learning_id}` : '/learning/setup'}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-navy-900 font-semibold text-sm hover:bg-navy-50 transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold btn-secondary"
           >
             <GraduationCap className="w-4 h-4 shrink-0" />
             {data.active_learning_id ? 'Continue Learning' : 'Start Learning Exam'}
           </Link>
           <Link
             to="/exam/setup"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-ivory hover:bg-sand-hover text-espresso font-semibold text-sm transition-colors"
           >
             <ClipboardCheck className="w-4 h-4 shrink-0" />
             Start Real Exam
@@ -240,15 +242,15 @@ export const DashboardPage: React.FC = () => {
           label="Total Chapters"
           sub="From PDF Study Material"
           value={data.total_chapters}
-          icon={<BookOpen className="w-5 h-5 text-navy-700" />}
-          accent="bg-navy-50"
+          icon={<BookOpen className="w-5 h-5 text-espresso" />}
+          accent="bg-sand-selected"
         />
         <StatCard
           label="Available Questions"
           sub="Published Question Bank"
           value={data.total_questions}
-          icon={<GraduationCap className="w-5 h-5 text-sky-700" />}
-          accent="bg-sky-50"
+          icon={<GraduationCap className="w-5 h-5 text-espresso" />}
+          accent="bg-sand-hover"
         />
         <StatCard
           label="Overall Learning"
@@ -298,10 +300,10 @@ export const DashboardPage: React.FC = () => {
         <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 min-w-0">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-lg font-bold text-navy-900">Chapter-wise Progress</h2>
-              <p className="text-xs text-slate-500">Click any chapter to begin or resume practice</p>
+              <h2 className="font-display text-lg font-bold text-espresso">Chapter-wise Progress</h2>
+              <p className="text-xs text-espresso-secondary">Click any chapter to begin or resume practice</p>
             </div>
-            <Link to="/chapters" className="text-xs font-semibold text-navy-700 hover:underline">
+            <Link to="/chapters" className="text-xs font-semibold text-espresso hover:text-champagne transition-colors">
               View All →
             </Link>
           </div>
@@ -310,19 +312,19 @@ export const DashboardPage: React.FC = () => {
               <Link
                 key={ch.chapter_id}
                 to={`/learning/setup?chapter=${ch.chapter_id}`}
-                className="block p-3.5 rounded-xl border border-slate-100 hover:border-navy-200 hover:bg-navy-50/40 transition-colors"
+                className="block p-3.5 rounded-xl border border-sand-border bg-ivory hover:border-champagne hover:bg-sand-hover transition-colors"
               >
                 <div className="flex items-start justify-between gap-2 mb-1.5 min-w-0">
-                  <span className="text-sm font-medium text-slate-900 min-w-0 break-words">
+                  <span className="text-sm font-medium text-espresso min-w-0 break-words">
                     Chapter {ch.chapter_number} – {ch.tamil_title}
                   </span>
-                  <span className="text-xs font-bold text-navy-800 tabular-nums shrink-0">
+                  <span className="text-xs font-bold text-espresso tabular-nums shrink-0">
                     {ch.progress_percent}%
                   </span>
                 </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div className="w-full h-2 bg-sand-selected rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all ${ch.progress_percent >= 100 ? 'bg-emerald-500' : 'bg-navy-600'
+                    className={`h-full rounded-full transition-all duration-300 ${ch.progress_percent >= 100 ? 'bg-emerald-500' : 'bg-espresso'
                       }`}
                     style={{ width: `${Math.min(100, ch.progress_percent)}%` }}
                   />
@@ -339,15 +341,15 @@ export const DashboardPage: React.FC = () => {
         <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 min-w-0">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-lg font-bold text-navy-900">Recent Activity</h2>
-              <p className="text-xs text-slate-500">Latest learning & exam records</p>
+              <h2 className="font-display text-lg font-bold text-espresso">Recent Activity</h2>
+              <p className="text-xs text-espresso-secondary">Latest learning & exam records</p>
             </div>
-            <Link to="/history" className="text-xs font-semibold text-navy-700 hover:underline">
+            <Link to="/history" className="text-xs font-semibold text-espresso hover:text-champagne transition-colors">
               History →
             </Link>
           </div>
           {data.recent_activity.length === 0 ? (
-            <div className="text-center py-10 text-slate-500 text-sm">
+            <div className="text-center py-10 text-espresso-secondary text-sm">
               No activity yet. Start a Learning Exam or Real Exam!
             </div>
           ) : (
@@ -364,10 +366,10 @@ export const DashboardPage: React.FC = () => {
                         ? `/exam/take/${act.id}`
                         : `/exam/results/${act.id}`
                   }
-                  className="block p-3.5 rounded-xl bg-slate-50 hover:bg-navy-50 transition-colors border border-slate-100"
+                  className="block p-3.5 rounded-xl bg-ivory hover:bg-sand-hover transition-colors border border-sand-border"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-navy-800">
+                    <span className="text-xs font-semibold text-espresso">
                       {act.type === 'learning' ? 'Learning Exam' : 'Real Exam'}
                     </span>
                     <span
@@ -422,12 +424,12 @@ const StatCard: React.FC<{
   icon: React.ReactNode;
   accent: string;
 }> = ({ label, sub, value, icon, accent }) => (
-  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+  <div className="card-editorial p-5">
     <div className="flex items-center justify-between mb-3">
       <div className={`w-10 h-10 rounded-xl ${accent} flex items-center justify-center`}>{icon}</div>
     </div>
-    <div className="text-2xl font-bold text-navy-900 tabular-nums">{value}</div>
-    <div className="text-sm font-medium text-slate-800 mt-0.5">{label}</div>
-    <div className="text-[11px] text-slate-500">{sub}</div>
+    <div className="font-display text-2xl font-bold text-espresso tabular-nums">{value}</div>
+    <div className="text-sm font-medium text-espresso mt-0.5">{label}</div>
+    <div className="text-[11px] text-espresso-secondary">{sub}</div>
   </div>
 );

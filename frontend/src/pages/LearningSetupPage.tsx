@@ -144,7 +144,7 @@ export const LearningSetupPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 text-navy-800 gap-3">
+      <div className="flex items-center justify-center py-20 text-espresso gap-3">
         <Loader2 className="w-6 h-6 animate-spin" />
         <span>Loading...</span>
       </div>
@@ -154,8 +154,8 @@ export const LearningSetupPage: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-navy-900 flex items-center gap-2.5">
-          <GraduationCap className="w-7 h-7 text-navy-700" />
+        <h1 className="font-display text-2xl font-bold text-espresso flex items-center gap-2.5">
+          <GraduationCap className="w-7 h-7 text-espresso" />
           Learning Exam Setup
         </h1>
         <p className="text-sm text-slate-600 mt-1">
@@ -165,9 +165,9 @@ export const LearningSetupPage: React.FC = () => {
 
       {/* Unfinished sessions resume card */}
       {unfinished.length > 0 && (
-        <div className="bg-navy-50 border border-navy-200 rounded-2xl p-5 space-y-3">
+        <div className="bg-ivory border border-champagne rounded-2xl p-5 space-y-3 shadow-editorial">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-bold text-navy-900 text-sm">
+            <div className="font-bold text-espresso text-sm">
               Continue from where you stopped
             </div>
             {unfinished.length >= 2 && (
@@ -194,13 +194,13 @@ export const LearningSetupPage: React.FC = () => {
             {unfinished.map((s) => (
               <div
                 key={s.id}
-                className="bg-white rounded-xl border border-navy-100 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="bg-cream rounded-xl border border-sand-border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div>
-                  <div className="font-semibold text-sm text-slate-900 flex flex-wrap items-center gap-2">
+                  <div className="font-semibold text-sm text-espresso flex flex-wrap items-center gap-2">
                     <span>{s.chapter_title}</span>
                     {s.mode === 'interactive_2m' && (
-                      <span className="px-2 py-0.5 rounded-full bg-navy-100 text-navy-800 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-sand-selected text-espresso border border-champagne/60 text-[10px] font-bold">
                         {getInteractiveBadgeLabel(s.question_types)}
                       </span>
                     )}
@@ -250,7 +250,7 @@ export const LearningSetupPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate(`/learning/session/${s.id}`)}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold whitespace-nowrap btn-primary"
                   >
                     Continue <ArrowRight className="w-3.5 h-3.5" />
                   </button>
@@ -273,7 +273,7 @@ export const LearningSetupPage: React.FC = () => {
             return (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="block text-sm font-bold text-navy-900">
+                  <label className="block text-sm font-bold text-espresso">
                     1. Select Chapters
                   </label>
                   <div className="flex flex-wrap gap-2">
@@ -281,8 +281,8 @@ export const LearningSetupPage: React.FC = () => {
                       type="button"
                       onClick={() => setChapterScope('all')}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${chapterScope === 'all'
-                        ? 'bg-navy-900 text-white border-navy-900'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-espresso text-ivory border-espresso'
+                        : 'bg-ivory text-espresso-secondary border-sand-border hover:bg-sand-hover'
                         }`}
                     >
                       All 28 Chapters ({totalVerified})
@@ -291,8 +291,8 @@ export const LearningSetupPage: React.FC = () => {
                       type="button"
                       onClick={() => setChapterScope('custom')}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${chapterScope === 'custom'
-                        ? 'bg-navy-900 text-white border-navy-900'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-espresso text-ivory border-espresso'
+                        : 'bg-ivory text-espresso-secondary border-sand-border hover:bg-sand-hover'
                         }`}
                     >
                       Choose Chapters ({selectedChapters.length} selected)
@@ -301,23 +301,23 @@ export const LearningSetupPage: React.FC = () => {
                 </div>
 
                 {chapterScope === 'custom' && (
-                  <div className="border border-slate-200 rounded-xl p-3 space-y-2.5 bg-slate-50/40">
+                  <div className="border border-sand-border rounded-xl p-3 space-y-2.5 bg-ivory">
                     <div className="flex items-center justify-between text-xs px-1">
-                      <span className="font-semibold text-slate-700">
+                      <span className="font-semibold text-espresso-secondary">
                         Select single or multiple chapters ({selectedChapters.length} selected)
                       </span>
                       <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={() => setSelectedChapters(chapters.map((c) => c.id))}
-                          className="text-navy-700 hover:underline font-semibold"
+                          className="text-espresso hover:underline font-semibold"
                         >
                           Select All
                         </button>
                         <button
                           type="button"
                           onClick={() => setSelectedChapters([])}
-                          className="text-slate-500 hover:underline"
+                          className="text-taupe hover:underline"
                         >
                           Clear
                         </button>
@@ -328,15 +328,15 @@ export const LearningSetupPage: React.FC = () => {
                         <label
                           key={ch.id}
                           className={`flex items-center gap-2 text-xs p-2 rounded-lg border cursor-pointer transition-colors ${selectedChapters.includes(ch.id)
-                            ? 'bg-navy-50 border-navy-300 text-navy-950 font-medium'
-                            : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'
+                            ? 'bg-sand-selected border-espresso text-espresso font-medium'
+                            : 'bg-cream border-sand-border hover:bg-sand-hover text-espresso'
                             }`}
                         >
                           <input
                             type="checkbox"
                             checked={selectedChapters.includes(ch.id)}
                             onChange={() => toggleChapter(ch.id)}
-                            className="accent-navy-800 shrink-0"
+                            className="shrink-0"
                           />
                           <span className="truncate">
                             Ch {ch.chapter_number} – {ch.tamil_title} (
@@ -356,7 +356,7 @@ export const LearningSetupPage: React.FC = () => {
         <div className="pt-6 border-t border-slate-200">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <label className="text-sm font-bold text-navy-900">
+              <label className="text-sm font-bold text-espresso">
                 2. Select Question Category
               </label>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -423,23 +423,23 @@ export const LearningSetupPage: React.FC = () => {
                         type="button"
                         onClick={() => toggleType(qt)}
                         className={`p-4 rounded-xl border-2 text-left transition-all flex items-center justify-between ${
-                          active ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
+                          active ? 'border-espresso bg-sand-selected' : 'border-sand-border bg-ivory hover:border-champagne'
                         }`}
                       >
                         <div>
-                          <div className="font-semibold text-sm text-slate-900">{info.ta}</div>
-                          <div className="text-xs text-slate-500">
+                          <div className="font-semibold text-sm text-espresso">{info.ta}</div>
+                          <div className="text-xs text-espresso-secondary">
                             {info.marks} {info.marks === 1 ? 'mark' : 'marks'} each • {qtCount} questions
                           </div>
                         </div>
-                        {active && <CheckCircle2 className="w-5 h-5 text-navy-700 shrink-0" />}
+                        {active && <CheckCircle2 className="w-5 h-5 text-espresso shrink-0" />}
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="pt-4 border-t border-dashed border-slate-200 space-y-2.5">
-                  <div className="text-xs font-semibold text-slate-600">
+                <div className="pt-4 border-t border-dashed border-taupe/60 space-y-2.5">
+                  <div className="text-xs font-semibold text-espresso-secondary">
                     Interactive Blank-Filling Sections
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3">
@@ -468,21 +468,21 @@ export const LearningSetupPage: React.FC = () => {
                           onClick={() => toggleInteractiveType(item.qt)}
                           className={`p-4 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${
                             active
-                              ? 'border-emerald-600 bg-emerald-50/70'
-                              : 'border-slate-200 hover:border-emerald-300'
+                              ? 'border-espresso bg-sand-selected'
+                              : 'border-champagne/60 bg-ivory hover:border-espresso'
                           }`}
                         >
                           <div>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold mb-1.5">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-champagne text-espresso text-[10px] font-bold mb-1.5">
                               <MousePointerClick className="w-3 h-3" /> NEW SECTION
                             </span>
-                            <div className="font-semibold text-sm text-navy-900">{item.title}</div>
-                            <div className="text-xs text-slate-600 mt-0.5">
+                            <div className="font-semibold text-sm text-espresso">{item.title}</div>
+                            <div className="text-xs text-espresso-secondary mt-0.5">
                               {item.marksLabel} • {qtCount} questions
                             </div>
-                            <div className="text-[11px] text-slate-500 mt-1">{item.desc}</div>
+                            <div className="text-[11px] text-taupe mt-1">{item.desc}</div>
                           </div>
-                          {active && <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />}
+                          {active && <CheckCircle2 className="w-5 h-5 text-espresso shrink-0 mt-0.5" />}
                         </button>
                       );
                     })}
@@ -495,8 +495,8 @@ export const LearningSetupPage: React.FC = () => {
 
         {/* Question & Option Shuffling (4 Configurations) */}
         <div className="pt-6 border-t border-slate-200">
-          <label className="text-sm font-bold text-navy-900 mb-2 flex items-center gap-1.5">
-            <Shuffle className="w-4 h-4 text-navy-700" />
+          <label className="text-sm font-bold text-espresso mb-2 flex items-center gap-1.5">
+            <Shuffle className="w-4 h-4 text-espresso-secondary" />
             3. Question & Answer Option Order
           </label>
           <div className="grid sm:grid-cols-2 gap-3">
@@ -508,14 +508,14 @@ export const LearningSetupPage: React.FC = () => {
                   key={sm}
                   type="button"
                   onClick={() => setShuffleMode(sm)}
-                  className={`p-3.5 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${active ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
+                  className={`p-3.5 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${active ? 'border-espresso bg-sand-selected' : 'border-sand-border bg-ivory hover:border-champagne'
                     }`}
                 >
                   <div>
-                    <div className="font-semibold text-sm text-slate-900">{info.title}</div>
-                    <div className="text-xs text-slate-500 mt-0.5">{info.sub}</div>
+                    <div className="font-semibold text-sm text-espresso">{info.title}</div>
+                    <div className="text-xs text-espresso-secondary mt-0.5">{info.sub}</div>
                   </div>
-                  {active && <CheckCircle2 className="w-4 h-4 text-navy-700 shrink-0 mt-0.5" />}
+                  {active && <CheckCircle2 className="w-4 h-4 text-espresso shrink-0 mt-0.5" />}
                 </button>
               );
             })}
@@ -528,11 +528,11 @@ export const LearningSetupPage: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-3 pt-6 border-t border-slate-200">
+        <div className="flex flex-wrap gap-3 pt-6 border-t border-sand-border">
           <button
             disabled={starting}
             onClick={() => handleStart(false)}
-            className="flex-1 min-w-0 sm:min-w-[200px] inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white font-semibold text-sm disabled:opacity-60"
+            className="flex-1 min-w-0 sm:min-w-[200px] inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 text-sm font-semibold btn-primary disabled:opacity-60"
           >
             {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
             Start / Resume Learning Exam
@@ -540,7 +540,7 @@ export const LearningSetupPage: React.FC = () => {
           <button
             disabled={starting}
             onClick={() => handleStart(true)}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-semibold btn-outline"
           >
             <RotateCcw className="w-4 h-4" />
             Restart Fresh

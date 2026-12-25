@@ -49,9 +49,9 @@ export const RichAnswerText: React.FC<{ text?: string | null; className?: string
             <div key={idx} className="overflow-x-auto my-3 rounded-lg border border-slate-200">
               <table className="min-w-full text-sm border-collapse">
                 <thead>
-                  <tr className="bg-navy-800 text-white">
+                  <tr className="bg-espresso text-ivory">
                     {header.map((h, ci) => (
-                      <th key={ci} className="px-3 py-2 text-left font-semibold border-r border-navy-700 last:border-r-0">
+                      <th key={ci} className="px-3 py-2 text-left font-semibold border-r border-white/15 last:border-r-0">
                         {h}
                       </th>
                     ))}
@@ -63,7 +63,7 @@ export const RichAnswerText: React.FC<{ text?: string | null; className?: string
                       {row.map((cell, ci) => (
                         <td
                           key={ci}
-                          className={`px-3 py-2 border-t border-r border-slate-200 last:border-r-0 align-top ${ci === 0 ? 'font-medium text-navy-900' : ''
+                          className={`px-3 py-2 border-t border-r border-sand-border last:border-r-0 align-top ${ci === 0 ? 'font-semibold text-espresso' : ''
                             }`}
                         >
                           {cell}
@@ -84,7 +84,7 @@ export const RichAnswerText: React.FC<{ text?: string | null; className?: string
           return (
             <div
               key={idx}
-              className="text-xs font-semibold text-navy-700 bg-navy-50 border border-navy-100 px-2.5 py-1 rounded inline-block mt-1"
+              className="text-xs font-semibold text-espresso bg-sand-selected border border-sand-border px-2.5 py-1 rounded inline-block mt-1"
             >
               {line}
             </div>
@@ -93,7 +93,7 @@ export const RichAnswerText: React.FC<{ text?: string | null; className?: string
 
         if (line.endsWith(':') && !line.startsWith('•') && !line.startsWith('–')) {
           return (
-            <p key={idx} className="font-semibold text-navy-900 pt-2">
+            <p key={idx} className="font-semibold text-espresso pt-2">
               {line}
             </p>
           );

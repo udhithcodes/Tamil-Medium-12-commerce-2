@@ -21,7 +21,7 @@ export const RealExamResultsPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 gap-3 text-navy-800">
+      <div className="flex items-center justify-center py-20 gap-3 text-espresso">
         <Loader2 className="w-6 h-6 animate-spin" />
         <span>Calculating examination results...</span>
       </div>
@@ -43,18 +43,18 @@ export const RealExamResultsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-navy-900 text-white rounded-3xl p-5 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
+      <div className="bg-espresso text-ivory rounded-3xl p-5 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 shadow-editorial-lg">
         <div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold mb-2">
-            <Award className="w-3.5 h-3.5 text-amber-300" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-champagne/20 border border-champagne/40 text-xs font-semibold mb-2 text-ivory">
+            <Award className="w-3.5 h-3.5 text-champagne" />
             {data.exam_status === 'expired' ? 'Auto-Submitted (Time Expired)' : 'Examination Results'}
           </span>
-          <h1 className="text-2xl font-bold">{data.exam_title}</h1>
-          <p className="text-navy-200 text-xs mt-1">Submitted: {formatDateTime(data.submitted_at)}</p>
+          <h1 className="font-display text-2xl font-bold text-ivory">{data.exam_title}</h1>
+          <p className="text-[#E3D8CA] text-xs mt-1">Submitted: {formatDateTime(data.submitted_at)}</p>
         </div>
         <div className="bg-white/10 border border-white/15 rounded-2xl px-6 py-4 text-center shrink-0">
-          <div className="text-3xl font-bold tabular-nums text-emerald-300">{data.percentage}%</div>
-          <div className="text-xs text-navy-100 mt-0.5">
+          <div className="font-display text-3xl font-bold tabular-nums text-champagne">{data.percentage}%</div>
+          <div className="text-xs text-[#E7DCCB] mt-0.5">
             {data.obtained_marks} / {data.total_marks} Marks
           </div>
           {data.pending_manual_marks > 0 && (
@@ -75,7 +75,7 @@ export const RealExamResultsPage: React.FC = () => {
 
       {/* Chapter-wise Table */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6">
-        <h2 className="text-lg font-bold text-navy-900 mb-4">Chapter-wise Performance</h2>
+        <h2 className="font-display text-lg font-bold text-espresso mb-4">Chapter-wise Performance</h2>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
@@ -111,7 +111,7 @@ export const RealExamResultsPage: React.FC = () => {
       {/* Question-wise Review */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold text-navy-900">Question-wise Review</h2>
+          <h2 className="font-display text-lg font-bold text-espresso">Question-wise Review</h2>
           <div className="flex flex-wrap gap-1.5">
             {[
               { id: 'all', label: 'All' },
@@ -122,8 +122,8 @@ export const RealExamResultsPage: React.FC = () => {
               <button
                 key={f.id}
                 onClick={() => setFilter(f.id as typeof filter)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                  filter === f.id ? 'bg-navy-800 text-white' : 'bg-white border border-slate-200 text-slate-700'
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  filter === f.id ? 'bg-espresso text-ivory' : 'bg-ivory border border-sand-border text-espresso-secondary hover:bg-sand-hover'
                 }`}
               >
                 {f.label}
@@ -139,22 +139,21 @@ export const RealExamResultsPage: React.FC = () => {
           return (
             <div
               key={item.question_id}
-              className={`bg-white rounded-2xl border-2 p-5 space-y-3 ${
-                isCorrect
-                  ? 'border-emerald-200'
-                  : isWrong
-                    ? 'border-red-200'
-                    : isManual
-                      ? 'border-amber-200'
-                      : 'border-slate-200'
-              }`}
+              className={`bg-white rounded-2xl border-2 p-5 space-y-3 ${isCorrect
+                ? 'border-emerald-200'
+                : isWrong
+                  ? 'border-red-200'
+                  : isManual
+                    ? 'border-amber-200'
+                    : 'border-slate-200'
+                }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="px-2 py-0.5 rounded bg-navy-900 text-white font-bold">
+                  <span className="px-2 py-0.5 rounded bg-espresso text-ivory font-bold">
                     #{item.question_order + 1}
                   </span>
-                  <span className="font-semibold text-navy-800">Chapter {item.chapter_number}</span>
+                  <span className="font-semibold text-espresso">Chapter {item.chapter_number}</span>
                   <span className="text-slate-500">{QUESTION_TYPE_LABELS[item.question_type].ta}</span>
                   {item.source_page && (
                     <span className="inline-flex items-center gap-1 text-slate-500">
@@ -163,15 +162,14 @@ export const RealExamResultsPage: React.FC = () => {
                   )}
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                    isCorrect
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : isWrong
-                        ? 'bg-red-100 text-red-800'
-                        : isManual
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-slate-100 text-slate-700'
-                  }`}
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${isCorrect
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : isWrong
+                      ? 'bg-red-100 text-red-800'
+                      : isManual
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
                 >
                   {isCorrect && <CheckCircle2 className="w-3.5 h-3.5" />}
                   {isWrong && <XCircle className="w-3.5 h-3.5" />}
@@ -211,7 +209,7 @@ export const RealExamResultsPage: React.FC = () => {
       </div>
 
       <div className="flex flex-wrap gap-3 justify-center pt-2">
-        <Link to="/exam/setup" className="px-6 py-3 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-sm font-semibold">
+        <Link to="/exam/setup" className="px-6 py-3 text-sm font-semibold btn-primary">
           Take Another Exam
         </Link>
         <Link to="/history" className="px-6 py-3 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm font-semibold">

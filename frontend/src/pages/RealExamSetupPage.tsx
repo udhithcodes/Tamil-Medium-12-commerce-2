@@ -75,7 +75,7 @@ export const RealExamSetupPage: React.FC = () => {
 
   if (loading || !availability) {
     return (
-      <div className="flex items-center justify-center py-20 gap-3 text-navy-800">
+      <div className="flex items-center justify-center py-20 gap-3 text-espresso">
         <Loader2 className="w-6 h-6 animate-spin" />
         <span>Checking question bank availability...</span>
       </div>
@@ -85,8 +85,8 @@ export const RealExamSetupPage: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-navy-900 flex items-center gap-2.5">
-          <ClipboardCheck className="w-7 h-7 text-navy-700" />
+        <h1 className="font-display text-2xl font-bold text-espresso flex items-center gap-2.5">
+          <ClipboardCheck className="w-7 h-7 text-espresso" />
           Real Exam Setup
         </h1>
         <p className="text-sm text-slate-600 mt-1">
@@ -96,17 +96,17 @@ export const RealExamSetupPage: React.FC = () => {
 
       {/* Live DB availability stats */}
       <div className="grid sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4">
-          <div className="text-2xl font-bold text-navy-900 tabular-nums">{availability.mcq_only_count}</div>
-          <div className="text-xs text-slate-600 mt-0.5">Verified 1-Mark MCQs</div>
+        <div className="card-editorial p-4">
+          <div className="font-display text-2xl font-bold text-espresso tabular-nums">{availability.mcq_only_count}</div>
+          <div className="text-xs text-espresso-secondary mt-0.5">Verified 1-Mark MCQs</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4">
-          <div className="text-2xl font-bold text-navy-900 tabular-nums">{availability.descriptive_count}</div>
-          <div className="text-xs text-slate-600 mt-0.5">Very Short / Short / Long Answers</div>
+        <div className="card-editorial p-4">
+          <div className="font-display text-2xl font-bold text-espresso tabular-nums">{availability.descriptive_count}</div>
+          <div className="text-xs text-espresso-secondary mt-0.5">Very Short / Short / Long Answers</div>
         </div>
-        <div className="bg-white rounded-2xl border border-emerald-200 p-4">
-          <div className="text-2xl font-bold text-emerald-700 tabular-nums">{availability.total_mixed_count}</div>
-          <div className="text-xs text-slate-600 mt-0.5">Total Eligible Questions</div>
+        <div className="card-editorial border-champagne p-4">
+          <div className="font-display text-2xl font-bold text-espresso tabular-nums">{availability.total_mixed_count}</div>
+          <div className="text-xs text-espresso-secondary mt-0.5">Total Eligible Questions</div>
         </div>
       </div>
 
@@ -114,7 +114,7 @@ export const RealExamSetupPage: React.FC = () => {
         {/* Exam mode selection */}
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-bold text-navy-900">
+            <label className="block text-sm font-bold text-espresso">
               1. Select Examination Type
             </label>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -140,26 +140,26 @@ export const RealExamSetupPage: React.FC = () => {
                   }
                 }}
                 className={`p-4 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${
-                  examMode === m.id ? 'border-navy-800 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
+                  examMode === m.id ? 'border-espresso bg-sand-selected' : 'border-sand-border bg-ivory hover:border-champagne'
                 }`}
               >
                 <div>
-                  <div className="font-bold text-sm text-navy-900">{m.title}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">{m.sub}</div>
+                  <div className="font-bold text-sm text-espresso">{m.title}</div>
+                  <div className="text-xs text-espresso-secondary mt-0.5">{m.sub}</div>
                 </div>
-                {examMode === m.id && <CheckCircle2 className="w-5 h-5 text-navy-800 shrink-0" />}
+                {examMode === m.id && <CheckCircle2 className="w-5 h-5 text-espresso shrink-0" />}
               </button>
             ))}
           </div>
 
           {/* Separated 1-Mark MCQs Only section */}
-          <div className="pt-4 border-t border-dashed border-slate-300 space-y-2.5">
+          <div className="pt-4 border-t border-dashed border-taupe/60 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                <ListChecks className="w-4 h-4 text-emerald-700 shrink-0" />
+              <div className="text-xs font-semibold text-espresso flex items-center gap-1.5">
+                <ListChecks className="w-4 h-4 text-espresso shrink-0" />
                 <span>Separate Section — All 1-Mark MCQs Only</span>
               </div>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sand-selected text-espresso border border-champagne text-[10px] font-bold">
                 1-MARK MCQs ONLY • NO DESCRIPTIVE
               </span>
             </div>
@@ -172,27 +172,27 @@ export const RealExamSetupPage: React.FC = () => {
               }}
               className={`w-full p-4 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-3 ${
                 examMode === 'all_mcq'
-                  ? 'border-emerald-600 bg-emerald-50/70'
-                  : 'border-emerald-200 bg-emerald-50/20 hover:border-emerald-400'
+                  ? 'border-espresso bg-sand-selected'
+                  : 'border-champagne/60 bg-ivory hover:border-espresso'
               }`}
             >
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-champagne text-espresso text-[10px] font-bold">
                     <Sparkles className="w-3 h-3" /> SEPARATE MCQ EXAM
                   </span>
-                  <span className="text-[11px] font-medium text-emerald-800">
+                  <span className="text-[11px] font-medium text-espresso-secondary">
                     All 28 Chapters • Random Order • Auto-Graded
                   </span>
                 </div>
-                <div className="font-bold text-sm text-navy-900">
+                <div className="font-bold text-sm text-espresso">
                   All 1-Mark MCQs ({availability.mcq_only_count} Questions)
                 </div>
-                <div className="text-xs text-slate-600 mt-0.5">
+                <div className="text-xs text-espresso-secondary mt-0.5">
                   All {availability.mcq_only_count} verified 1-mark MCQs in random order (separate from 2M / 3M / 5M exams above).
                 </div>
               </div>
-              {examMode === 'all_mcq' && <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-1" />}
+              {examMode === 'all_mcq' && <CheckCircle2 className="w-5 h-5 text-espresso shrink-0 mt-1" />}
             </button>
           </div>
         </div>
@@ -212,11 +212,11 @@ export const RealExamSetupPage: React.FC = () => {
               type="checkbox"
               checked={includeDescriptive}
               onChange={(e) => setIncludeDescriptive(e.target.checked)}
-              className="w-5 h-5 mt-1 accent-navy-800 shrink-0"
+              className="w-5 h-5 mt-1 shrink-0"
             />
           </div>
         ) : (
-          <div className="p-3.5 sm:p-4 rounded-xl bg-navy-50 border border-navy-200 text-xs text-navy-900">
+          <div className="p-3.5 sm:p-4 rounded-xl bg-sand-selected border border-champagne text-xs text-espresso">
             <strong>All 1-Mark MCQs Mode:</strong> Includes all {availability.mcq_only_count} verified 1-mark MCQs from all 28 chapters in randomized order (100% auto-graded).
           </div>
         )}
@@ -224,20 +224,19 @@ export const RealExamSetupPage: React.FC = () => {
         {/* Chapter picker for chapter-wise */}
         {examMode === 'chapter_wise' && (
           <div>
-            <label className="block text-sm font-bold text-navy-900 mb-2">
+            <label className="block text-sm font-bold text-espresso mb-2">
               Select Chapters ({selectedChapters.length} selected)
             </label>
-            <div className="grid sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto border border-slate-200 rounded-xl p-3">
+            <div className="grid sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto border border-sand-border bg-ivory rounded-xl p-3">
               {chapters.map((ch) => (
                 <label
                   key={ch.id}
-                  className="flex items-center gap-2 text-xs p-2 rounded-lg hover:bg-slate-50 cursor-pointer"
+                  className="flex items-center gap-2 text-xs p-2 rounded-lg hover:bg-sand-hover cursor-pointer"
                 >
                   <input
                     type="checkbox"
                     checked={selectedChapters.includes(ch.id)}
                     onChange={() => toggleChapter(ch.id)}
-                    className="accent-navy-800"
                   />
                   <span>
                     Chapter {ch.chapter_number} – {ch.tamil_title}
@@ -249,8 +248,8 @@ export const RealExamSetupPage: React.FC = () => {
         )}
 
         {/* Duration */}
-        <div className="pt-6 border-t border-slate-200">
-          <label className="block text-sm font-bold text-navy-900 mb-2">
+        <div className="pt-6 border-t border-sand-border">
+          <label className="block text-sm font-bold text-espresso mb-2">
             2. Duration (Minutes)
           </label>
           <input
@@ -279,7 +278,7 @@ export const RealExamSetupPage: React.FC = () => {
 
         <button
           onClick={handleProceed}
-          className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-semibold text-sm flex items-center justify-center gap-2"
+          className="w-full sm:w-auto px-8 py-3.5 text-sm font-semibold flex items-center justify-center gap-2 btn-primary"
         >
           <Play className="w-4 h-4" /> Proceed to Instructions
         </button>

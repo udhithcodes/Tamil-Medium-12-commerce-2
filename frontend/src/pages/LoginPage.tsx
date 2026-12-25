@@ -13,49 +13,46 @@ export const LoginPage: React.FC = () => {
   }
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center p-4 sm:p-8"
-      style={{ background: 'linear-gradient(135deg, #07142e 0%, #0f2752 55%, #1c448a 100%)' }}
-    >
-      <div className="max-w-4xl w-full grid md:grid-cols-2 bg-white rounded-3xl shadow-2xl overflow-hidden">
+    <div className="min-h-screen flex items-center justify-center p-4 sm:p-8 bg-[#F0EADA]">
+      <div className="max-w-4xl w-full grid md:grid-cols-2 bg-cream border border-sand-border rounded-3xl shadow-editorial-lg overflow-hidden">
         {/* Left Branding Panel */}
-        <div className="bg-navy-900 text-white p-8 sm:p-10 flex flex-col justify-between">
+        <div className="bg-espresso text-ivory p-8 sm:p-10 flex flex-col justify-between">
           <div>
-            <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white/10 text-xs font-medium text-navy-100 mb-6">
-              <BookOpenCheck className="w-4 h-4" />
+            <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-champagne/20 border border-champagne/40 text-xs font-medium text-ivory mb-6">
+              <BookOpenCheck className="w-4 h-4 text-champagne" />
               Tamil Nadu State Board 2026–2027
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold leading-snug mb-3">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold leading-snug mb-3 text-ivory">
               Class 12 Commerce Exam & Learning Platform
             </h1>
-            <p className="text-navy-200 text-sm mb-8">
+            <p className="text-[#E3D8CA] text-sm mb-8">
               Tamil Medium Study Material Practice & Examination System — 28 Chapters, 403 Official Questions.
             </p>
 
             <div className="space-y-4 text-sm">
               <div className="flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-5 h-5 text-champagne shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold">5-Question Retry Learning Mode</div>
-                  <div className="text-navy-200 text-xs">
+                  <div className="font-semibold text-ivory">5-Question Retry Learning Mode</div>
+                  <div className="text-[#D2C6B8] text-xs">
                     Wrongly answered questions repeat in a retry queue until all 5 questions in the batch are mastered.
                   </div>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <Clock className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+                <Clock className="w-5 h-5 text-champagne shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold">Auto-Save & Seamless Resume</div>
-                  <div className="text-navy-200 text-xs">
+                  <div className="font-semibold text-ivory">Auto-Save & Seamless Resume</div>
+                  <div className="text-[#D2C6B8] text-xs">
                     Progress persists across browser closures, refreshes, and temporary disconnections.
                   </div>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <ShieldCheck className="w-5 h-5 text-sky-300 shrink-0 mt-0.5" />
+                <ShieldCheck className="w-5 h-5 text-champagne shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold">Realistic Timed Examination</div>
-                  <div className="text-navy-200 text-xs">
+                  <div className="font-semibold text-ivory">Realistic Timed Examination</div>
+                  <div className="text-[#D2C6B8] text-xs">
                     Server-synced countdown clock, balanced randomization across chapters, and detailed score breakdown.
                   </div>
                 </div>
@@ -63,7 +60,7 @@ export const LoginPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-10 pt-5 border-t border-navy-800 text-[11px] text-navy-300">
+          <div className="mt-10 pt-5 border-t border-white/15 text-[11px] text-[#C6B9AA]">
             Source Study Material: 12th Commerce New Study Materials TM 2026–2027 (Mr. P. Vaheeswaran)
           </div>
         </div>
@@ -71,7 +68,7 @@ export const LoginPage: React.FC = () => {
         {/* Right Sign-In Panel */}
         <div className="p-8 sm:p-10 flex flex-col justify-center">
           <div className="mb-8">
-            <h2 className="text-2xl font-bold text-navy-900 mb-2">Welcome</h2>
+            <h2 className="font-display text-2xl font-bold text-espresso mb-2">Welcome</h2>
             <p className="text-sm text-slate-600">
               Sign in with your Google account to securely save your learning progress and examination history.
             </p>
@@ -121,7 +118,7 @@ export const LoginPage: React.FC = () => {
                       role: 'student',
                     })
                   }
-                  className="px-3 py-2 rounded-lg bg-navy-50 hover:bg-navy-100 text-navy-800 text-xs font-medium"
+                  className="px-3 py-2 rounded-lg bg-sand-selected hover:bg-champagne text-espresso text-xs font-semibold transition-colors"
                 >
                   Dev Student
                 </button>

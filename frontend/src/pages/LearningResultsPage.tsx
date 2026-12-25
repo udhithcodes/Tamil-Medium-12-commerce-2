@@ -27,7 +27,7 @@ export const LearningResultsPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 gap-3 text-navy-800">
+      <div className="flex items-center justify-center py-20 gap-3 text-espresso">
         <Loader2 className="w-6 h-6 animate-spin" />
         <span>Loading results...</span>
       </div>
@@ -40,12 +40,12 @@ export const LearningResultsPage: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="bg-navy-900 text-white rounded-3xl p-8 text-center space-y-3">
-        <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center mx-auto">
-          <Award className="w-8 h-8 text-emerald-400" />
+      <div className="bg-espresso text-ivory rounded-3xl p-8 text-center space-y-3 shadow-editorial-lg">
+        <div className="w-14 h-14 rounded-2xl bg-champagne/20 border border-champagne/40 flex items-center justify-center mx-auto">
+          <Award className="w-8 h-8 text-champagne" />
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold">Learning Session Completed!</h1>
-        <p className="text-navy-200 text-sm">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-ivory">Learning Session Completed!</h1>
+        <p className="text-[#E3D8CA] text-sm">
           You have answered all {data.total_questions} questions correctly at least once.
         </p>
       </div>
@@ -54,7 +54,7 @@ export const LearningResultsPage: React.FC = () => {
         <Metric label="Total Questions" value={data.total_questions} />
         <Metric label="First-Attempt Correct" value={data.first_attempt_correct} tone="text-emerald-700" />
         <Metric label="Required Retries" value={data.questions_requiring_retries} tone="text-amber-700" />
-        <Metric label="Accuracy" value={`${data.accuracy_percentage}%`} tone="text-navy-900" />
+        <Metric label="Accuracy" value={`${data.accuracy_percentage}%`} tone="text-espresso" />
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 p-6">
@@ -105,7 +105,7 @@ export const LearningResultsPage: React.FC = () => {
         )}
         <Link
           to="/learning/setup"
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-sm font-semibold"
+          className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold btn-primary"
         >
           <RotateCcw className="w-4 h-4" /> Restart / Choose Another Chapter
         </Link>
@@ -123,7 +123,7 @@ export const LearningResultsPage: React.FC = () => {
 const Metric: React.FC<{ label: string; value: string | number; tone?: string }> = ({
   label,
   value,
-  tone = 'text-navy-900',
+  tone = 'text-espresso',
 }) => (
   <div className="bg-white rounded-2xl border border-slate-200 p-5 text-center">
     <div className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</div>

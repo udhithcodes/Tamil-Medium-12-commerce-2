@@ -35,10 +35,10 @@ export const RealExamInstructionsPage: React.FC = () => {
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-10 shadow-sm space-y-6">
         <div className="border-b border-slate-100 pb-4">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-navy-50 text-navy-800 text-xs font-semibold mb-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sand-selected text-espresso border border-champagne/60 text-xs font-semibold mb-2">
             <ShieldCheck className="w-3.5 h-3.5" /> Examination Guidelines
           </span>
-          <h1 className="text-2xl font-bold text-navy-900">
+          <h1 className="font-display text-2xl font-bold text-espresso">
             Real Examination – Instructions
           </h1>
         </div>
@@ -57,13 +57,13 @@ export const RealExamInstructionsPage: React.FC = () => {
             </span>
           </li>
           <li className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-navy-700 shrink-0 mt-1" />
+            <CheckCircle2 className="w-4 h-4 text-espresso shrink-0 mt-1" />
             <span>
               Correct answers, hints, explanations, and Learning Exam material are strictly disabled during the examination.
             </span>
           </li>
           <li className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-navy-700 shrink-0 mt-1" />
+            <CheckCircle2 className="w-4 h-4 text-espresso shrink-0 mt-1" />
             <span>
               Every answer selection and navigation change is immediately auto-saved to Supabase and backed up locally for offline resilience.
             </span>
@@ -85,14 +85,14 @@ export const RealExamInstructionsPage: React.FC = () => {
           </div>
         </div>
 
-        <label className="flex items-start gap-3 p-4 rounded-xl bg-navy-50 border border-navy-200 cursor-pointer text-sm">
+        <label className="flex items-start gap-3 p-4 rounded-xl bg-sand-selected border border-champagne cursor-pointer text-sm">
           <input
             type="checkbox"
             checked={agreed}
             onChange={(e) => setAgreed(e.target.checked)}
-            className="w-4 h-4 mt-1 accent-navy-800"
+            className="w-4 h-4 mt-1"
           />
-          <span className="text-navy-900 font-medium">
+          <span className="text-espresso font-medium">
             I have read and understood all examination instructions and am ready to begin.
           </span>
         </label>
@@ -108,7 +108,7 @@ export const RealExamInstructionsPage: React.FC = () => {
           <button
             disabled={!agreed || starting}
             onClick={startExam}
-            className="flex-1 min-w-0 sm:min-w-[200px] px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 min-w-0 sm:min-w-[200px] px-6 py-3.5 font-bold text-sm disabled:opacity-50 flex items-center justify-center gap-2 btn-primary"
           >
             {starting && <Loader2 className="w-4 h-4 animate-spin" />}
             Begin Examination

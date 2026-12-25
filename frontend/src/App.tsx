@@ -29,10 +29,10 @@ const AdminExtractionPage = lazyPage(() => import('./pages/AdminExtractionPage')
 const AdminQuestionsPage = lazyPage(() => import('./pages/AdminQuestionsPage'), 'AdminQuestionsPage');
 
 const RouteFallback: React.FC = () => (
-  <div className="min-h-[60vh] flex items-center justify-center">
+  <div className="min-h-[60vh] flex items-center justify-center bg-[#F0EADA]">
     <div className="text-center">
-      <div className="w-9 h-9 border-4 border-navy-900 border-t-transparent rounded-full animate-spin mx-auto mb-2.5" />
-      <p className="text-sm text-slate-600 font-medium">Loading page...</p>
+      <div className="w-9 h-9 border-4 border-espresso border-t-transparent rounded-full animate-spin mx-auto mb-2.5" />
+      <p className="text-sm text-espresso-secondary font-medium">Loading page...</p>
     </div>
   </div>
 );

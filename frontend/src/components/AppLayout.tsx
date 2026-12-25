@@ -7,6 +7,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   ShieldCheck,
   FileSearch,
   Database,
@@ -21,8 +23,28 @@ import { useAuth } from '../contexts/AuthContext';
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [desktopOpen, setDesktopOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('commerce_sidebar_open');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [online, setOnline] = useState(navigator.onLine);
+
+  const toggleDesktopSidebar = () => {
+    setDesktopOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('commerce_sidebar_open', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     const on = () => setOnline(true);
@@ -64,53 +86,66 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         key={to}
         to={to}
         end={to === '/admin'}
-        onClick={() => setSidebarOpen(false)}
+        onClick={() => setMobileOpen(false)}
         className={({ isActive }) =>
-          `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${isActive
-            ? 'bg-white text-navy-900 font-semibold shadow-sm'
-            : 'text-navy-100 hover:bg-navy-700/70 hover:text-white'
+          `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 ${isActive
+            ? 'bg-sand-selected border border-champagne/60 text-espresso font-semibold shadow-sm'
+            : 'text-espresso-secondary hover:bg-sand-hover hover:text-espresso border border-transparent'
           }`
         }
       >
-        <Icon className="w-4 h-4 shrink-0" />
+        <Icon className="w-4 h-4 shrink-0 text-espresso" />
         <div className="min-w-0 leading-tight">
           <div className="truncate">{label}</div>
-          <div className="text-[11px] opacity-70 truncate">{sub}</div>
+          <div className="text-[11px] text-taupe font-normal truncate">{sub}</div>
         </div>
       </NavLink>
     ));
 
   return (
-    <div className="min-h-screen flex bg-[#f3f5f9] overflow-x-clip">
+    <div className="min-h-screen flex bg-[#F0EADA] text-[#302424] overflow-x-clip">
       {/* Mobile overlay */}
-      {sidebarOpen && (
+      {mobileOpen && (
         <div
-          className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-[#302424]/45 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* Sidebar (Fixed full viewport height so main content scrolls independently) */}
+      {/* Soft Ivory Sidebar (#FFFAF5) with Champagne Beige active state & Espresso Brown text */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-[264px] bg-navy-900 text-white flex flex-col transition-transform duration-200 lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
+        className={`fixed inset-y-0 left-0 z-40 w-[264px] bg-ivory text-espresso border-r border-sand-border shadow-editorial flex flex-col transition-transform duration-200 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          } ${desktopOpen ? 'lg:translate-x-0' : 'lg:-translate-x-full'}`}
       >
-        <div className="flex items-center justify-between px-5 py-5 border-b border-navy-800">
-          <Link to="/dashboard" className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center font-bold text-sm">
+        <div className="flex items-center justify-between px-4 py-4 bg-cream border-b border-sand-border">
+          <Link to="/dashboard" className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-espresso text-ivory flex items-center justify-center font-display font-bold text-sm shadow-sm shrink-0">
               12
             </div>
-            <div className="leading-tight">
-              <div className="font-bold text-sm">Commerce Portal</div>
-              <div className="text-[11px] text-navy-200">TN Class 12 TM 2026–2027</div>
+            <div className="leading-tight min-w-0">
+              <div className="font-display font-bold text-sm text-espresso truncate">Commerce Portal</div>
+              <div className="text-[11px] font-medium text-espresso-secondary truncate mt-0.5">
+                TN Class 12 TM 2026–2027
+              </div>
             </div>
           </Link>
           <button
-            className="lg:hidden p-1.5 rounded-lg hover:bg-navy-800"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Close menu"
+            type="button"
+            className="lg:hidden p-1.5 rounded-lg text-espresso-secondary hover:text-espresso hover:bg-sand-hover shrink-0"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close sidebar"
+            title="Close sidebar"
           >
             <X className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            className="hidden lg:inline-flex p-1.5 rounded-lg text-espresso-secondary hover:text-espresso hover:bg-sand-hover shrink-0 transition-colors"
+            onClick={toggleDesktopSidebar}
+            aria-label="Close sidebar"
+            title="Close sidebar"
+          >
+            <PanelLeftClose className="w-4 h-4" />
           </button>
         </div>
 
@@ -118,8 +153,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           {renderLinks(navItems)}
 
           {adminItems.length > 0 && (
-            <div className="pt-4 mt-4 border-t border-navy-800 space-y-1.5">
-              <div className="px-3 text-[11px] uppercase tracking-wider text-navy-300 font-semibold">
+            <div className="pt-4 mt-4 border-t border-sand-border space-y-1.5">
+              <div className="px-3 text-[11px] uppercase tracking-wider text-taupe font-semibold">
                 Administration
               </div>
               {renderLinks(adminItems)}
@@ -127,27 +162,27 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           )}
         </nav>
 
-        <div className="p-4 border-t border-navy-800">
+        <div className="p-4 border-t border-sand-border bg-cream">
           <div className="flex items-center gap-3 mb-3">
             {user?.avatar_url ? (
               <img
                 src={user.avatar_url}
                 alt={user.full_name}
-                className="w-9 h-9 rounded-full object-cover border border-white/20"
+                className="w-9 h-9 rounded-full object-cover border border-sand-border"
               />
             ) : (
-              <div className="w-9 h-9 rounded-full bg-navy-700 flex items-center justify-center text-sm font-semibold">
+              <div className="w-9 h-9 rounded-full bg-sand-selected border border-champagne text-espresso flex items-center justify-center text-sm font-bold">
                 {(user?.full_name || 'S')[0].toUpperCase()}
               </div>
             )}
             <div className="min-w-0 leading-tight">
-              <div className="text-sm font-medium truncate">{user?.full_name}</div>
-              <div className="text-[11px] text-navy-300 truncate">{user?.email}</div>
+              <div className="text-sm font-semibold text-espresso truncate">{user?.full_name}</div>
+              <div className="text-[11px] text-espresso-secondary truncate">{user?.email}</div>
             </div>
           </div>
           <button
             onClick={handleSignOut}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-navy-800 hover:bg-red-600/90 text-xs font-medium transition-colors"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-ivory border border-sand-border hover:bg-sand-hover text-espresso text-xs font-semibold transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             Sign Out
@@ -156,17 +191,35 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0 w-full lg:pl-[264px]">
-        <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <div
+        className={`flex-1 flex flex-col min-w-0 w-full transition-[padding] duration-200 ${desktopOpen ? 'lg:pl-[264px]' : 'lg:pl-0'
+          }`}
+      >
+        <header className="sticky top-0 z-20 bg-ivory/95 backdrop-blur-sm border-b border-sand-border px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
-              className="lg:hidden p-2 -ml-1 rounded-lg text-slate-700 hover:bg-slate-100 shrink-0"
-              onClick={() => setSidebarOpen(true)}
+              type="button"
+              className="lg:hidden p-2 -ml-1 rounded-lg text-espresso hover:bg-sand-hover shrink-0"
+              onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="text-xs sm:text-sm font-semibold text-navy-900 truncate min-w-0">
+            <button
+              type="button"
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 -ml-1 rounded-lg text-espresso bg-cream hover:bg-sand-hover border border-sand-border text-xs font-semibold shrink-0 transition-colors"
+              onClick={toggleDesktopSidebar}
+              aria-label={desktopOpen ? 'Close sidebar' : 'Open sidebar'}
+              title={desktopOpen ? 'Close sidebar' : 'Open sidebar'}
+            >
+              {desktopOpen ? (
+                <PanelLeftClose className="w-4 h-4 text-espresso" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4 text-espresso" />
+              )}
+              <span>{desktopOpen ? 'Close Menu' : 'Open Menu'}</span>
+            </button>
+            <span className="font-display text-xs sm:text-sm font-semibold text-espresso truncate min-w-0">
               <span className="sm:hidden">Class 12 Commerce (TM 2026–27)</span>
               <span className="hidden sm:inline">
                 Tamil Nadu Class 12 Commerce – Tamil Medium (2026–2027)

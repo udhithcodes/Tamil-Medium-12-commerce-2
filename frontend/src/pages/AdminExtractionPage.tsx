@@ -70,7 +70,7 @@ export const AdminExtractionPage: React.FC = () => {
 
   if (loading || !report) {
     return (
-      <div className="flex items-center justify-center py-20 gap-3 text-navy-800">
+      <div className="flex items-center justify-center py-20 gap-3 text-espresso">
         <Loader2 className="w-6 h-6 animate-spin" />
         <span>Loading PDF extraction report...</span>
       </div>
@@ -80,16 +80,16 @@ export const AdminExtractionPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-navy-900 flex items-center gap-2.5">
-          <FileSearch className="w-7 h-7 text-navy-700" />
+        <h1 className="font-display text-2xl font-bold text-espresso flex items-center gap-2.5">
+          <FileSearch className="w-7 h-7 text-espresso" />
           PDF Question Extraction & Verification
         </h1>
-        <p className="text-sm text-slate-600 mt-0.5">{report.source_document}</p>
+        <p className="text-sm text-espresso-secondary mt-0.5">{report.source_document}</p>
       </div>
 
       {/* Completeness Report Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-        <h2 className="text-base font-bold text-navy-900">PDF Extraction Completeness Report</h2>
+      <div className="card-editorial p-6 space-y-4">
+        <h2 className="font-display text-base font-bold text-espresso">PDF Extraction Completeness Report</h2>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-center">
           <Mini label="Total Pages" value={`${report.total_pages}`} />
           <Mini label="Chapters" value={`${report.total_chapters}`} />
@@ -106,7 +106,7 @@ export const AdminExtractionPage: React.FC = () => {
 
       {/* Flagged questions queue */}
       <div className="space-y-4">
-        <h2 className="text-lg font-bold text-navy-900 flex items-center gap-2">
+        <h2 className="font-display text-lg font-bold text-espresso flex items-center gap-2">
           <AlertTriangle className="w-5 h-5 text-amber-600" />
           Questions Flagged for Admin Review ({flagged.length})
         </h2>
@@ -121,7 +121,7 @@ export const AdminExtractionPage: React.FC = () => {
             <div key={q.id} className="bg-white rounded-2xl border-2 border-amber-200 p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded bg-navy-900 text-white font-bold">
+                  <span className="px-2 py-0.5 rounded bg-espresso text-ivory font-bold">
                     Chapter {q.chapter_number}
                   </span>
                   <span className="font-semibold text-slate-700">
@@ -181,7 +181,7 @@ export const AdminExtractionPage: React.FC = () => {
               <button
                 disabled={savingId === q.id || (q.question_type === 'mcq' && !(mcqKeys[q.id] || q.correct_answer))}
                 onClick={() => handleVerify(q)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold btn-primary disabled:opacity-50"
               >
                 {savingId === q.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                 Verify & Publish
@@ -196,7 +196,7 @@ export const AdminExtractionPage: React.FC = () => {
 
 const Mini: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-    <div className="text-xl font-bold text-navy-900 tabular-nums">{value}</div>
+    <div className="text-xl font-bold text-espresso tabular-nums">{value}</div>
     <div className="text-[11px] text-slate-600">{label}</div>
   </div>
 );

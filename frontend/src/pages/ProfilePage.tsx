@@ -9,40 +9,40 @@ export const ProfilePage: React.FC = () => {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <h1 className="text-2xl font-bold text-navy-900">Student Profile</h1>
+      <h1 className="font-display text-2xl font-bold text-espresso">Student Profile</h1>
 
-      <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-6">
+      <div className="bg-cream rounded-3xl border border-sand-border p-5 sm:p-8 shadow-editorial space-y-6">
         <div className="flex items-center gap-4 sm:gap-5 min-w-0">
           {user.avatar_url ? (
             <img
               src={user.avatar_url}
               alt={user.full_name}
-              className="w-20 h-20 rounded-2xl object-cover border-2 border-navy-100"
+              className="w-20 h-20 rounded-2xl object-cover border-2 border-champagne"
             />
           ) : (
-            <div className="w-20 h-20 rounded-2xl bg-navy-900 text-white flex items-center justify-center text-3xl font-bold">
+            <div className="w-20 h-20 rounded-2xl bg-espresso text-ivory flex items-center justify-center text-3xl font-bold">
               {(user.full_name || 'S')[0].toUpperCase()}
             </div>
           )}
           <div className="min-w-0">
-            <h2 className="text-lg sm:text-xl font-bold text-navy-900 break-words">{user.full_name}</h2>
-            <p className="text-sm text-slate-600 break-all">{user.email}</p>
-            <span className="inline-flex items-center gap-1 mt-2 px-3 py-0.5 rounded-full bg-navy-50 text-navy-800 text-xs font-semibold">
+            <h2 className="font-display text-lg sm:text-xl font-bold text-espresso break-words">{user.full_name}</h2>
+            <p className="text-sm text-espresso-secondary break-all">{user.email}</p>
+            <span className="inline-flex items-center gap-1 mt-2 px-3 py-0.5 rounded-full bg-sand-selected border border-champagne/60 text-espresso text-xs font-semibold">
               <Shield className="w-3 h-3" /> {user.role === 'admin' ? 'Administrator' : 'Student'}
             </span>
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100 text-sm">
-          <div className="p-4 rounded-xl bg-slate-50 flex items-center gap-3">
-            <UserIcon className="w-5 h-5 text-navy-700" />
+        <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-sand-border text-sm">
+          <div className="p-4 rounded-xl bg-ivory border border-sand-border flex items-center gap-3">
+            <UserIcon className="w-5 h-5 text-espresso" />
             <div>
-              <div className="text-[11px] text-slate-500">User ID (Supabase)</div>
-              <div className="font-mono text-xs text-slate-800 break-all">{user.id}</div>
+              <div className="text-[11px] text-taupe">User ID (Supabase)</div>
+              <div className="font-mono text-xs text-espresso break-all">{user.id}</div>
             </div>
           </div>
-          <div className="p-4 rounded-xl bg-slate-50 flex items-center gap-3">
-            <Mail className="w-5 h-5 text-navy-700" />
+          <div className="p-4 rounded-xl bg-ivory border border-sand-border flex items-center gap-3">
+            <Mail className="w-5 h-5 text-espresso" />
             <div>
               <div className="text-[11px] text-slate-500">Joined</div>
               <div className="text-xs font-medium text-slate-800">{formatDateTime(user.created_at)}</div>
