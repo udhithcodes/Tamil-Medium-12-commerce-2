@@ -22,6 +22,7 @@ import {
   formatDateTime,
   formatLearningConfirmDetails,
   formatLearningProgressText,
+  getInteractiveBadgeLabel,
   SHUFFLE_MODE_LABELS,
 } from '../utils/format';
 
@@ -143,7 +144,7 @@ export const DashboardPage: React.FC = () => {
                   <span>Unfinished Learning Session</span>
                   {data.active_learning_summary?.mode === 'interactive_2m' && (
                     <span className="px-2 py-0.5 rounded-full bg-navy-100 text-navy-800 text-[10px] font-bold">
-                      Interactive 2-Mark
+                      {getInteractiveBadgeLabel(data.active_learning_summary.question_types)}
                     </span>
                   )}
                   {data.active_learning_summary?.shuffle_mode &&
@@ -321,9 +322,8 @@ export const DashboardPage: React.FC = () => {
                 </div>
                 <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all ${
-                      ch.progress_percent >= 100 ? 'bg-emerald-500' : 'bg-navy-600'
-                    }`}
+                    className={`h-full rounded-full transition-all ${ch.progress_percent >= 100 ? 'bg-emerald-500' : 'bg-navy-600'
+                      }`}
                     style={{ width: `${Math.min(100, ch.progress_percent)}%` }}
                   />
                 </div>
@@ -371,11 +371,10 @@ export const DashboardPage: React.FC = () => {
                       {act.type === 'learning' ? 'Learning Exam' : 'Real Exam'}
                     </span>
                     <span
-                      className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
-                        act.status === 'completed' || act.status === 'submitted'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
+                      className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${act.status === 'completed' || act.status === 'submitted'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-800'
+                        }`}
                     >
                       {act.status === 'in_progress' ? 'In Progress' : 'Completed'}
                     </span>

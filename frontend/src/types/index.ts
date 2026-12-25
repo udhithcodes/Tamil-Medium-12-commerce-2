@@ -65,6 +65,7 @@ export interface ChapterSummary {
 export interface ActiveLearningSessionSummary {
   id: string;
   chapter_title: string;
+  question_types?: QuestionType[];
   mode: 'standard' | 'incorrect_only' | 'interactive_2m';
   shuffle_mode: ShuffleMode;
   learning_flow: 'batch_5' | 'mcq_rounds';

@@ -31,6 +31,7 @@ export function clearLearningSessionDrafts(sessionIds: string[]): void {
 
 export interface LearningSessionSummaryLike {
   chapter_title: string;
+  question_types?: QuestionType[];
   mode: 'standard' | 'incorrect_only' | 'interactive_2m';
   shuffle_mode?: ShuffleMode;
   learning_flow?: 'batch_5' | 'mcq_rounds';
@@ -44,6 +45,14 @@ export interface LearningSessionSummaryLike {
   progress_percent: number;
 }
 
+export function getInteractiveBadgeLabel(questionTypes?: QuestionType[]): string {
+  const has2M = questionTypes?.includes('very_short');
+  const has3M = questionTypes?.includes('short');
+  if (has2M && has3M) return 'Interactive 2M & 3M';
+  if (has3M) return 'Interactive 3-Marks';
+  return 'Interactive 2-Marks';
+}
+
 export function formatLearningProgressText(s: LearningSessionSummaryLike): string {
   if (s.learning_flow === 'mcq_rounds') {
     return `Round ${s.round_number || s.current_batch} (${s.round_answered_count ?? 0}/${
@@ -55,7 +64,7 @@ export function formatLearningProgressText(s: LearningSessionSummaryLike): strin
 
 export function formatLearningConfirmDetails(s: LearningSessionSummaryLike): string {
   const tags: string[] = [s.chapter_title];
-  if (s.mode === 'interactive_2m') tags.push('Interactive 2-Mark');
+  if (s.mode === 'interactive_2m') tags.push(getInteractiveBadgeLabel(s.question_types));
   if (s.shuffle_mode && s.shuffle_mode !== 'original') {
     tags.push(SHUFFLE_MODE_LABELS[s.shuffle_mode]?.title || s.shuffle_mode);
   }

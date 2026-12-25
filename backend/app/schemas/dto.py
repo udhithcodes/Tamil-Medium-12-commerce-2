@@ -18,7 +18,7 @@ class LearningStartRequest(BaseModel):
     question_types: list[QuestionType] = Field(
         default_factory=lambda: ["mcq", "very_short", "short", "long"]
     )
-    mode: Literal["standard", "incorrect_only", "interactive_2m"] = "standard"
+    mode: Literal["standard", "incorrect_only", "interactive_2m", "interactive"] = "standard"
     shuffle_mode: Literal["original", "mix_questions", "mix_options", "mix_both"] = "original"
     restart: bool = False
 

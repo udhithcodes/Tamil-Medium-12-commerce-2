@@ -17,6 +17,7 @@ import type { ChapterSummary, LearningSessionState, QuestionType, ShuffleMode } 
 import {
   clearLearningSessionDrafts,
   formatLearningConfirmDetails,
+  getInteractiveBadgeLabel,
   QUESTION_TYPE_LABELS,
   SHUFFLE_MODE_LABELS,
 } from '../utils/format';
@@ -31,7 +32,8 @@ export const LearningSetupPage: React.FC = () => {
   const [chapterScope, setChapterScope] = useState<'all' | 'custom'>(initialChapter ? 'custom' : 'all');
   const [selectedChapters, setSelectedChapters] = useState<string[]>(initialChapter ? [initialChapter] : []);
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([]);
-  const [mode, setMode] = useState<'standard' | 'incorrect_only' | 'interactive_2m'>('standard');
+  const [interactiveTypes, setInteractiveTypes] = useState<Array<'very_short' | 'short'>>([]);
+  const [mode, setMode] = useState<'standard' | 'incorrect_only'>('standard');
   const [shuffleMode, setShuffleMode] = useState<ShuffleMode>('original');
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
@@ -61,18 +63,22 @@ export const LearningSetupPage: React.FC = () => {
   };
 
   const toggleType = (qt: QuestionType) => {
-    if (mode === 'interactive_2m') {
-      setMode('standard');
-    }
+    setInteractiveTypes([]);
     setSelectedTypes((prev) =>
       prev.includes(qt) ? prev.filter((x) => x !== qt) : [...prev, qt]
     );
   };
 
+  const toggleInteractiveType = (qt: 'very_short' | 'short') => {
+    setSelectedTypes([]);
+    setMode('standard');
+    setInteractiveTypes((prev) =>
+      prev.includes(qt) ? prev.filter((x) => x !== qt) : [...prev, qt]
+    );
+  };
+
   const applyQuickFilter = (preset: 'all' | 'mcq' | 'short' | 'long') => {
-    if (mode === 'interactive_2m') {
-      setMode('standard');
-    }
+    setInteractiveTypes([]);
     if (preset === 'all') setSelectedTypes(['mcq', 'very_short', 'short', 'long']);
     if (preset === 'mcq') setSelectedTypes(['mcq']);
     if (preset === 'short') setSelectedTypes(['very_short', 'short']);
@@ -84,7 +90,8 @@ export const LearningSetupPage: React.FC = () => {
       setError('Please select at least one chapter.');
       return;
     }
-    if (mode !== 'interactive_2m' && selectedTypes.length === 0) {
+    const isInteractive = interactiveTypes.length > 0;
+    if (!isInteractive && selectedTypes.length === 0) {
       setError('Please select at least one question category.');
       return;
     }
@@ -96,8 +103,8 @@ export const LearningSetupPage: React.FC = () => {
         body: JSON.stringify({
           chapter_id: null,
           chapter_ids: chapterScope === 'custom' ? selectedChapters : [],
-          question_types: mode === 'interactive_2m' ? ['very_short'] : selectedTypes,
-          mode,
+          question_types: isInteractive ? interactiveTypes : selectedTypes,
+          mode: isInteractive ? 'interactive_2m' : mode,
           shuffle_mode: shuffleMode,
           restart,
         }),
@@ -196,7 +203,7 @@ export const LearningSetupPage: React.FC = () => {
                     <span>{s.chapter_title}</span>
                     {s.mode === 'interactive_2m' && (
                       <span className="px-2 py-0.5 rounded-full bg-navy-100 text-navy-800 text-[10px] font-bold">
-                        Interactive 2-Mark
+                        {getInteractiveBadgeLabel(s.question_types)}
                       </span>
                     )}
                     {s.shuffle_mode && s.shuffle_mode !== 'original' && (
@@ -355,8 +362,8 @@ export const LearningSetupPage: React.FC = () => {
                 2. Select Question Category
               </label>
               <p className="text-xs text-slate-500 mt-0.5">
-                {mode === 'interactive_2m'
-                  ? 'Interactive 2-Mark Section active — covers 2-mark Very Short Answer questions.'
+                {interactiveTypes.length > 0
+                  ? `${getInteractiveBadgeLabel(interactiveTypes)} selected — click-to-select & click-to-place blanks.`
                   : selectedTypes.length === 0
                     ? 'Select one or more categories manually to start.'
                     : `${selectedTypes.length} ${selectedTypes.length === 1 ? 'category' : 'categories'} selected`}
@@ -394,92 +401,122 @@ export const LearningSetupPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-3">
-            {(['mcq', 'very_short', 'short', 'long'] as QuestionType[]).map((qt) => {
-              const info = QUESTION_TYPE_LABELS[qt];
-              const active = mode !== 'interactive_2m' && selectedTypes.includes(qt);
-              const targetChapters =
-                chapterScope === 'custom'
-                  ? chapters.filter((c) => selectedChapters.includes(c.id))
-                  : chapters;
-              const qtCount = targetChapters.reduce(
+          {(() => {
+            const targetChapters =
+              chapterScope === 'custom'
+                ? chapters.filter((c) => selectedChapters.includes(c.id))
+                : chapters;
+            const countForType = (qt: QuestionType) =>
+              targetChapters.reduce(
                 (sum, c) => sum + (c.verified_breakdown?.[qt] ?? c.breakdown[qt] ?? 0),
                 0
               );
-              return (
-                <button
-                  key={qt}
-                  type="button"
-                  onClick={() => toggleType(qt)}
-                  className={`p-4 rounded-xl border-2 text-left transition-all flex items-center justify-between ${active ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
-                    }`}
-                >
-                  <div>
-                    <div className="font-semibold text-sm text-slate-900">{info.ta}</div>
-                    <div className="text-xs text-slate-500">
-                      {info.marks} {info.marks === 1 ? 'mark' : 'marks'} each • {qtCount} questions
-                    </div>
-                  </div>
-                  {active && <CheckCircle2 className="w-5 h-5 text-navy-700 shrink-0" />}
-                </button>
-              );
-            })}
-          </div>
+
+            return (
+              <div className="grid sm:grid-cols-2 gap-3">
+                {(['mcq', 'very_short', 'short', 'long'] as QuestionType[]).map((qt) => {
+                  const info = QUESTION_TYPE_LABELS[qt];
+                  const active = interactiveTypes.length === 0 && selectedTypes.includes(qt);
+                  const qtCount = countForType(qt);
+                  return (
+                    <button
+                      key={qt}
+                      type="button"
+                      onClick={() => toggleType(qt)}
+                      className={`p-4 rounded-xl border-2 text-left transition-all flex items-center justify-between ${
+                        active ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <div>
+                        <div className="font-semibold text-sm text-slate-900">{info.ta}</div>
+                        <div className="text-xs text-slate-500">
+                          {info.marks} {info.marks === 1 ? 'mark' : 'marks'} each • {qtCount} questions
+                        </div>
+                      </div>
+                      {active && <CheckCircle2 className="w-5 h-5 text-navy-700 shrink-0" />}
+                    </button>
+                  );
+                })}
+
+                {(
+                  [
+                    {
+                      qt: 'very_short' as const,
+                      title: 'Interactive 2-Marks',
+                      marksLabel: '2 marks each',
+                      desc: 'Click-to-select & click-to-place blanks for 2-mark questions.',
+                    },
+                    {
+                      qt: 'short' as const,
+                      title: 'Interactive 3-Marks',
+                      marksLabel: '3 marks each',
+                      desc: 'Click-to-select & click-to-place blanks for 3-mark questions.',
+                    },
+                  ] as const
+                ).map((item) => {
+                  const active = interactiveTypes.includes(item.qt);
+                  const qtCount = countForType(item.qt);
+                  return (
+                    <button
+                      key={`interactive_${item.qt}`}
+                      type="button"
+                      onClick={() => toggleInteractiveType(item.qt)}
+                      className={`p-4 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${
+                        active
+                          ? 'border-emerald-600 bg-emerald-50/70'
+                          : 'border-slate-200 hover:border-emerald-300'
+                      }`}
+                    >
+                      <div>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold mb-1.5">
+                          <MousePointerClick className="w-3 h-3" /> NEW SECTION
+                        </span>
+                        <div className="font-semibold text-sm text-navy-900">{item.title}</div>
+                        <div className="text-xs text-slate-600 mt-0.5">
+                          {item.marksLabel} • {qtCount} questions
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-1">{item.desc}</div>
+                      </div>
+                      {active && <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
 
-        {/* New Interactive 2-Mark Section + Practice Modes */}
+        {/* Practice Mode */}
         <div>
           <label className="block text-sm font-bold text-navy-900 mb-2">
-            3. Practice Mode & Interactive 2-Mark Section
+            3. Practice Mode
           </label>
-          <div className="grid sm:grid-cols-3 gap-3">
+          <div className="grid sm:grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => setMode('standard')}
-              className={`p-4 rounded-xl border-2 text-left ${mode === 'standard' ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
-                }`}
+              className={`p-4 rounded-xl border-2 text-left ${
+                mode === 'standard' ? 'border-navy-700 bg-navy-50' : 'border-slate-200 hover:border-slate-300'
+              }`}
             >
               <div className="font-semibold text-sm text-slate-900">Standard Learning</div>
               <div className="text-xs text-slate-500 mt-0.5">
-                Round mastery for MCQs & Point checklist for 2M/3M.
+                Round mastery for MCQs, Point checklist, or Interactive blanks.
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => {
-                setMode('interactive_2m');
-                setSelectedTypes(['very_short']);
+                if (interactiveTypes.length > 0) {
+                  setSelectedTypes(interactiveTypes);
+                  setInteractiveTypes([]);
+                }
+                setMode('incorrect_only');
               }}
-              className={`p-4 rounded-xl border-2 text-left relative ${mode === 'interactive_2m'
-                ? 'border-emerald-600 bg-emerald-50/70'
-                : 'border-slate-200 hover:border-emerald-300'
-                }`}
-            >
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold mb-1.5">
-                <MousePointerClick className="w-3 h-3" /> NEW SECTION
-              </span>
-              <div className="font-semibold text-sm text-navy-900">
-                Interactive 2-Marks
-              </div>
-              <div className="text-xs text-slate-600 mt-0.5">
-                Click-to-select & click-to-place blanks for 2-mark questions (
-                {(chapterScope === 'custom'
-                  ? chapters.filter((c) => selectedChapters.includes(c.id))
-                  : chapters
-                ).reduce(
-                  (s, c) => s + (c.verified_breakdown?.very_short ?? c.breakdown.very_short ?? 0),
-                  0
-                )}{' '}
-                questions).
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMode('incorrect_only')}
-              className={`p-4 rounded-xl border-2 text-left ${mode === 'incorrect_only' ? 'border-red-600 bg-red-50' : 'border-slate-200 hover:border-slate-300'
-                }`}
+              className={`p-4 rounded-xl border-2 text-left ${
+                mode === 'incorrect_only' ? 'border-red-600 bg-red-50' : 'border-slate-200 hover:border-slate-300'
+              }`}
             >
               <div className="font-semibold text-sm text-red-800">Incorrect Questions Only</div>
               <div className="text-xs text-red-700/80 mt-0.5">

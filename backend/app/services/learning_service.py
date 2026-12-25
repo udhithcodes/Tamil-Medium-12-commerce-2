@@ -38,11 +38,69 @@ def _norm_answer_token(val: str) -> str:
     return re.sub(r"\s+", " ", val.strip())
 
 
-def _get_distractor_pools(db: Session) -> tuple[list[str], list[str]]:
-    """Collects verified real Tamil list items & keywords from 2-mark questions for authentic distractors."""
+def _normalize_interactive_answer_lines(raw_ans: str, question_type: str) -> tuple[list[str], bool]:
+    """
+    Cleans textbook answers for interactive blank generation while preserving exact wording.
+    Returns (lines, list_eligible). Markdown comparison tables and tree diagrams are
+    flattened cleanly into non-pipe prose sentences with list_eligible=False.
+    """
+    raw_lines = [l.strip() for l in raw_ans.splitlines() if l.strip()]
+    if not raw_lines:
+        return [], False
+
+    # Flatten Markdown comparison tables cleanly so no raw pipes leak into blank sentences
+    if any(l.startswith("|") and l.endswith("|") for l in raw_lines):
+        headers: list[str] = []
+        rows: list[list[str]] = []
+        for l in raw_lines:
+            if not (l.startswith("|") and l.endswith("|")):
+                continue
+            if re.match(r"^\|[\s\-:|]+\|$", l):
+                continue
+            cells = [c.strip() for c in l[1:-1].split("|")]
+            if not headers:
+                headers = cells
+            else:
+                rows.append(cells)
+        flat: list[str] = []
+        for r in rows:
+            if len(r) >= 3 and len(headers) >= 3:
+                flat.append(f"{r[0]} - {headers[1]}: {r[1]}, {headers[2]}: {r[2]}")
+            else:
+                flat.append(" - ".join(r))
+        return flat, False
+
+    has_special_structure = False
+    cleaned: list[str] = []
+    for l in raw_lines:
+        if l.startswith("[அமைப்புப்"):
+            has_special_structure = True
+            continue
+        if "├──" in l or "└──" in l or "│" in l:
+            has_special_structure = True
+        item = re.sub(r"^[│├└─\s]+", "", l).strip()
+        item = re.sub(r"^[•*▪►\-\s]+", "", item).strip()
+        item = re.sub(r"^\d{1,2}\.\s*", "", item).strip()
+        if not item:
+            continue
+        if item.endswith(":"):
+            has_special_structure = True
+        cleaned.append(item)
+
+    max_list_items = 7 if question_type == "short" else 5
+    list_eligible = (
+        not has_special_structure
+        and 3 <= len(cleaned) <= max_list_items
+        and all(len(item) <= 65 and not item.endswith(":") for item in cleaned)
+    )
+    return cleaned, list_eligible
+
+
+def _get_distractor_pools(db: Session, question_type: str = "very_short") -> tuple[list[str], list[str]]:
+    """Collects verified real Tamil list items & keywords for authentic distractors."""
     rows = db.scalars(
         select(Question.answer_text).where(
-            Question.question_type == "very_short",
+            Question.question_type == question_type,
             Question.is_published.is_(True),
             Question.is_verified.is_(True),
         )
@@ -55,8 +113,10 @@ def _get_distractor_pools(db: Session) -> tuple[list[str], list[str]]:
     for ans in rows:
         if not ans:
             continue
-        lines = [re.sub(r"^[•*▪►\-\s]+", "", l).strip() for l in ans.splitlines() if l.strip()]
-        if 3 <= len(lines) <= 5 and all(len(l) <= 45 for l in lines):
+        lines, is_list = _normalize_interactive_answer_lines(ans, question_type)
+        if not lines:
+            continue
+        if is_list:
             for l in lines:
                 if len(l) >= 3 and l not in seen_list:
                     seen_list.add(l)
@@ -64,7 +124,13 @@ def _get_distractor_pools(db: Session) -> tuple[list[str], list[str]]:
         else:
             for tok in " ".join(lines).split():
                 _, core, _ = _strip_edge_punct(tok)
-                if len(core) >= 5 and core not in _TAMIL_STOPWORDS and core not in seen_words and "•" not in core:
+                if (
+                    len(core) >= 5
+                    and core not in _TAMIL_STOPWORDS
+                    and core not in seen_words
+                    and not any(ch in core for ch in ("•", "|", "├", "└", "─", "→"))
+                    and not core.isdigit()
+                ):
                     seen_words.add(core)
                     word_pool.append(core)
     return list_pool, word_pool
@@ -76,32 +142,33 @@ def _build_interactive_2m_spec(
     distractor_pools: tuple[list[str], list[str]] | None = None,
 ) -> dict[str, Any] | None:
     """
-    Converts suitable 2-mark (`very_short`) questions into W3Schools-style
+    Converts suitable 2-mark (`very_short`) and 3-mark (`short`) questions into interactive
     click-to-select & click-to-place blanks while letting very short 1-word items
     gracefully fall back to the ordinary descriptive input interface.
     """
-    if q.question_type != "very_short" or not q.answer_text or not q.answer_text.strip():
+    if q.question_type not in ("very_short", "short") or not q.answer_text or not q.answer_text.strip():
         return None
 
     ans = q.answer_text.strip()
-    lines = [re.sub(r"^[•*▪►\-\s]+", "", l).strip() for l in ans.splitlines() if l.strip()]
+    lines, is_list = _normalize_interactive_answer_lines(ans, q.question_type)
     if not lines:
         return None
 
     if distractor_pools is None:
-        distractor_pools = _get_distractor_pools(db)
+        distractor_pools = _get_distractor_pools(db, q.question_type)
     list_pool, word_pool = distractor_pools
     rng = random.Random(f"i2m_dist:{q.id}")
 
-    # Mode 1: Bulleted multi-item lists (3 to 5 distinct points -> unordered blank slots)
-    if 3 <= len(lines) <= 5 and all(len(l) <= 65 for l in lines):
+    # Mode 1: Bulleted multi-item lists (3 to 5 for 2M, 3 to 7 for 3M -> unordered blank slots)
+    if is_list:
         expected = lines
         segments = [{"type": "list_item", "blank_index": i} for i in range(len(lines))]
         used_norm = {_norm_answer_token(x) for x in expected}
         q_norm = _norm_answer_token(q.question_text or "")
         candidates = [d for d in list_pool if _norm_answer_token(d) not in used_norm and d not in q_norm]
         rng.shuffle(candidates)
-        distractors = candidates[:2]
+        dist_count = 3 if len(expected) >= 5 else 2
+        distractors = candidates[:dist_count]
         return {
             "template_kind": "list",
             "evaluation_mode": "unordered",
@@ -110,7 +177,7 @@ def _build_interactive_2m_spec(
             "raw_options": expected + distractors,
         }
 
-    # Mode 2: Definition / sentence fill-in-the-blank (2-3 blanks selected from key terms)
+    # Mode 2: Definition / sentence fill-in-the-blank (2-4 blanks selected from key terms)
     text = " ".join(lines)
     words = [w for w in text.split(" ") if w]
     q_words = {_strip_edge_punct(qw)[1] for qw in (q.question_text or "").split()}
@@ -118,12 +185,22 @@ def _build_interactive_2m_spec(
     candidates_scored: list[tuple[int, int, str]] = []
     for wi, tok in enumerate(words):
         _, core, _ = _strip_edge_punct(tok)
-        if len(core) >= 4 and core not in _TAMIL_STOPWORDS and core not in q_words and not core.startswith("-"):
+        if (
+            len(core) >= 4
+            and core not in _TAMIL_STOPWORDS
+            and core not in q_words
+            and not core.startswith("-")
+            and not any(ch in core for ch in ("•", "|", "├", "└", "─", "→"))
+            and not core.isdigit()
+        ):
             candidates_scored.append((len(core), wi, core))
 
     # Prefer longer meaningful terms while maintaining at least 2-word spacing
     candidates_scored.sort(key=lambda item: (-item[0], item[1]))
-    desired_blanks = 3 if len(words) >= 12 else 2
+    if q.question_type == "short":
+        desired_blanks = 4 if len(words) >= 18 else (3 if len(words) >= 10 else 2)
+    else:
+        desired_blanks = 3 if len(words) >= 12 else 2
     selected: list[tuple[int, str]] = []
     for _, wi, core in candidates_scored:
         if all(abs(wi - sel_wi) >= 2 and core != sel_core for sel_wi, sel_core in selected):
@@ -162,7 +239,8 @@ def _build_interactive_2m_spec(
     } | q_words
     dist_cands = [w for w in word_pool if _norm_answer_token(w) not in used_words]
     rng.shuffle(dist_cands)
-    distractors = dist_cands[:2]
+    dist_count = 3 if len(expected) >= 4 else 2
+    distractors = dist_cands[:dist_count]
 
     return {
         "template_kind": "sentence",
@@ -386,6 +464,7 @@ def build_learning_session_summary(db: Session, session: LearningSession) -> dic
     return {
         "id": session.id,
         "chapter_title": chapter_title,
+        "question_types": list(session.question_types or []),
         "mode": session.mode,
         "shuffle_mode": shuffle_mode,
         "learning_flow": flow,
@@ -478,8 +557,22 @@ def start_learning_session(
 ) -> dict[str, Any]:
     if shuffle_mode not in VALID_SHUFFLE_MODES:
         shuffle_mode = "original"
+    if mode == "interactive":
+        mode = "interactive_2m"
 
-    effective_types = ["very_short"] if mode == "interactive_2m" else question_types
+    if mode == "interactive_2m":
+        default_all = {"mcq", "very_short", "short", "long"}
+        if not question_types or set(question_types) == default_all:
+            effective_types = ["very_short"]
+        else:
+            effective_types = [t for t in question_types if t in ("very_short", "short")]
+            if not effective_types:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Interactive practice supports 2-mark and 3-mark questions only.",
+                )
+    else:
+        effective_types = question_types
     target_chapter_ids = list(dict.fromkeys([c for c in ([chapter_id] if chapter_id else []) + chapter_ids if c]))
     single_chapter_id = target_chapter_ids[0] if len(target_chapter_ids) == 1 else None
 

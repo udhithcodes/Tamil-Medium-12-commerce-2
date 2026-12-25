@@ -1048,3 +1048,115 @@ def test_delete_and_clear_all_unfinished_learning_sessions():
         assert db.get(LearningSession, s3["id"]) is not None
         assert db.get(LearningSession, s2["id"]) is None
         assert db.get(LearningSession, s4["id"]) is None
+
+
+def test_interactive_3m_and_combined_2m_3m_category_flow():
+    from app.services.learning_service import _build_interactive_2m_spec, serialize_learning_question
+
+    # 1. Start Interactive 3-Marks (short answers) -> all 84 3-mark questions
+    start_3m = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={
+            "mode": "interactive_2m",
+            "question_types": ["short"],
+            "shuffle_mode": "original",
+            "restart": True,
+        },
+    )
+    assert start_3m.status_code == 200
+    sess = start_3m.json()
+    assert sess["mode"] == "interactive_2m"
+    assert sess["question_types"] == ["short"]
+    assert sess["total_questions"] == 84
+
+    # Validate specs across all 84 3-mark questions (no raw table pipes / tree drawing leakage)
+    with SessionLocal() as db:
+        all_3m = (
+            db.query(Question)
+            .filter(Question.question_type == "short", Question.is_published.is_(True))
+            .all()
+        )
+        assert len(all_3m) == 84
+        specs = {}
+        kinds = {"list": 0, "sentence": 0, "fallback": 0}
+        for q in all_3m:
+            spec = _build_interactive_2m_spec(db, q)
+            specs[q.id] = spec
+            if spec is None:
+                kinds["fallback"] += 1
+            else:
+                kinds[spec["template_kind"]] += 1
+                assert len(spec["expected_answers"]) >= 2
+                for seg in spec["segments"]:
+                    if seg.get("content"):
+                        assert "|" not in seg["content"]
+                        assert "├──" not in seg["content"]
+                pub = serialize_learning_question(
+                    q,
+                    None,
+                    session_id=sess["id"],
+                    shuffle_mode="original",
+                    learning_mode="interactive_2m",
+                    interactive_spec=spec,
+                )
+                assert pub["interactive_2m"] is not None
+                assert "expected_answers" not in pub["interactive_2m"]
+
+        assert kinds["list"] >= 10
+        assert kinds["sentence"] >= 30
+
+    # Walk Batch 1 of Interactive 3-Marks: miss Q2, answer others right, then pass Q2 retry to unlock Batch 2
+    q_ids = sess["batch_question_ids"]
+    curr = sess
+    for idx, qid in enumerate(q_ids):
+        cq = curr["current_question"]
+        assert cq["id"] == qid
+        assert cq["question_type"] == "short"
+        spec = specs[qid]
+        should_pass = idx != 1
+        if spec is None:
+            payload = {"session_id": curr["id"], "question_id": qid, "self_assessed_correct": should_pass}
+        else:
+            if should_pass:
+                placed = list(spec["expected_answers"])
+            else:
+                wrong_pool = [t for t in spec["raw_options"] if t not in spec["expected_answers"]]
+                placed = (wrong_pool * 3)[: len(spec["expected_answers"])]
+            payload = {"session_id": curr["id"], "question_id": qid, "interactive_answers": placed}
+        fb = client.post("/api/learning/answer", headers=STUDENT_A, json=payload).json()
+        assert fb["is_correct"] is should_pass
+        curr = fb["session"]
+
+    assert curr["current_batch"] == 1
+    assert curr["retry_queue"] == [q_ids[1]]
+
+    # Retry Q2 correctly -> unlocks Batch 2
+    spec2 = specs[q_ids[1]]
+    retry_payload = (
+        {"session_id": curr["id"], "question_id": q_ids[1], "self_assessed_correct": True}
+        if spec2 is None
+        else {
+            "session_id": curr["id"],
+            "question_id": q_ids[1],
+            "interactive_answers": list(spec2["expected_answers"]),
+        }
+    )
+    retry_fb = client.post("/api/learning/answer", headers=STUDENT_A, json=retry_payload).json()
+    assert retry_fb["batch_unlocked_next"] is True
+    assert retry_fb["session"]["current_batch"] == 2
+
+    # 2. Combined Interactive 2-Marks + 3-Marks -> all 195 questions (111 + 84)
+    combined = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={
+            "mode": "interactive_2m",
+            "question_types": ["very_short", "short"],
+            "restart": True,
+        },
+    )
+    assert combined.status_code == 200
+    cd = combined.json()
+    assert cd["total_questions"] == 195
+    assert set(cd["question_types"]) == {"very_short", "short"}
