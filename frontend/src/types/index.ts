@@ -97,6 +97,27 @@ export interface LearningQuestion {
   review_note?: string | null;
 }
 
+export interface LearningRoundWrongItem {
+  question_id: string;
+  chapter_number: number | null;
+  question_number: string;
+  question_text: string;
+}
+
+export interface LearningRoundSummary {
+  round_number: number;
+  total_in_round: number;
+  correct_in_round: number;
+  wrong_in_round: number;
+  overall_completed: number;
+  overall_total: number;
+  accuracy_percent: number;
+  wrong_questions: LearningRoundWrongItem[];
+  next_round_number: number | null;
+  next_round_count: number;
+  session_completed: boolean;
+}
+
 export interface LearningSessionState {
   id: string;
   user_id: string;
@@ -105,6 +126,7 @@ export interface LearningSessionState {
   chapter_title: string;
   question_types: QuestionType[];
   mode: 'standard' | 'incorrect_only';
+  learning_flow?: 'batch_5' | 'mcq_rounds';
   session_status: 'in_progress' | 'completed' | 'abandoned';
   total_questions: number;
   total_batches: number;
@@ -113,6 +135,13 @@ export interface LearningSessionState {
   batch_question_ids: string[];
   batch_completed_ids: string[];
   in_retry_phase: boolean;
+  round_number?: number;
+  round_total_questions?: number;
+  round_answered_count?: number;
+  round_current_index?: number;
+  round_correct_count?: number;
+  round_wrong_count?: number;
+  pending_round_summary?: LearningRoundSummary | null;
   retry_queue: string[];
   completed_questions: string[];
   completed_count: number;
@@ -173,6 +202,7 @@ export interface LearningAnswerFeedback {
   batch_unlocked_next: boolean;
   session_completed: boolean;
   batch_summary?: LearningBatchSummary | null;
+  round_summary?: LearningRoundSummary | null;
   session: LearningSessionState;
 }
 

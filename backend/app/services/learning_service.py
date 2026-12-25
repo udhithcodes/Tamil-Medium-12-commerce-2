@@ -153,6 +153,7 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
     total_q = len(session.question_order or [])
     total_b = _total_batches(session.question_order or [])
     batch_state = session.batch_state or {}
+    flow = batch_state.get("flow", "batch_5")
     batch_ids = _get_batch_ids(session.question_order or [], session.current_batch)
 
     current_q_payload = None
@@ -172,6 +173,26 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
 
     completed_in_batch = [qid for qid in batch_ids if qid in (session.completed_questions or [])]
 
+    round_number = int(batch_state.get("round_number", session.current_batch or 1))
+    round_q_ids = list(batch_state.get("round_question_ids", session.question_order or []))
+    remaining_in_round = list(batch_state.get("remaining_in_round", []))
+    round_wrong_ids = list(batch_state.get("round_wrong_ids", []))
+    round_total = len(round_q_ids)
+    if flow == "mcq_rounds":
+        if session.session_status == "completed" or session.current_question_id is None:
+            round_answered = round_total
+            round_current_index = round_total
+        else:
+            round_answered = max(0, round_total - len(remaining_in_round) - 1)
+            round_current_index = min(round_total, round_answered + 1)
+        round_wrong_count = len(round_wrong_ids)
+        round_correct_count = max(0, round_answered - round_wrong_count)
+    else:
+        round_answered = 0
+        round_current_index = 0
+        round_wrong_count = 0
+        round_correct_count = 0
+
     return {
         "id": session.id,
         "user_id": session.user_id,
@@ -180,6 +201,7 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
         "chapter_title": chapter_title,
         "question_types": session.question_types,
         "mode": session.mode,
+        "learning_flow": flow,
         "session_status": session.session_status,
         "total_questions": total_q,
         "total_batches": total_b,
@@ -188,6 +210,13 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
         "batch_question_ids": batch_ids,
         "batch_completed_ids": completed_in_batch,
         "in_retry_phase": bool(batch_state.get("in_retry_phase", False)),
+        "round_number": round_number,
+        "round_total_questions": round_total,
+        "round_answered_count": round_answered,
+        "round_current_index": round_current_index,
+        "round_correct_count": round_correct_count,
+        "round_wrong_count": round_wrong_count,
+        "pending_round_summary": batch_state.get("pending_round_summary"),
         "retry_queue": list(session.retry_queue or []),
         "completed_questions": list(session.completed_questions or []),
         "completed_count": len(session.completed_questions or []),
@@ -260,9 +289,10 @@ def start_learning_session(
         )
 
     eligible_id_set = {q.id for q in questions}
+    expected_flow = "mcq_rounds" if sorted(question_types) == ["mcq"] else "batch_5"
 
     # Reuse unfinished session only if the student has already answered at least one
-    # question in it AND its question pool matches eligible verified questions.
+    # question in it, its question pool matches eligible verified questions, and flow matches.
     # Untouched (0-attempt) or stale sessions are retired so each start gives a fresh shuffle.
     if not restart and mode == "standard":
         existing_q = select(LearningSession).where(
@@ -273,7 +303,8 @@ def start_learning_session(
         for sess in db.scalars(existing_q).all():
             if (sess.chapter_ids or []) == target_chapter_ids and sorted(sess.question_types or []) == sorted(question_types):
                 order_ids = list(sess.question_order or [])
-                if (sess.total_attempts or 0) > 0 and set(order_ids) == eligible_id_set:
+                sess_flow = (sess.batch_state or {}).get("flow", "batch_5")
+                if (sess.total_attempts or 0) > 0 and set(order_ids) == eligible_id_set and sess_flow == expected_flow:
                     return serialize_session_state(db, sess)
                 sess.session_status = "abandoned"
 
@@ -292,6 +323,22 @@ def start_learning_session(
     q_order = [q.id for q in questions]
     batch_1 = _get_batch_ids(q_order, 1)
 
+    if expected_flow == "mcq_rounds":
+        initial_batch_state: dict[str, Any] = {
+            "flow": "mcq_rounds",
+            "round_number": 1,
+            "round_question_ids": q_order,
+            "remaining_in_round": q_order[1:],
+            "round_wrong_ids": [],
+            "pending_round_summary": None,
+        }
+    else:
+        initial_batch_state = {
+            "flow": "batch_5",
+            "remaining_initial": batch_1[1:],
+            "in_retry_phase": False,
+        }
+
     session = LearningSession(
         user_id=user_id,
         chapter_id=single_chapter_id,
@@ -299,16 +346,13 @@ def start_learning_session(
         question_types=question_types,
         mode=mode,
         question_order=q_order,
-        current_question_id=batch_1[0],
+        current_question_id=q_order[0] if expected_flow == "mcq_rounds" else batch_1[0],
         current_batch=1,
         retry_queue=[],
         completed_questions=[],
         first_attempt_correct=[],
         required_retry_questions=[],
-        batch_state={
-            "remaining_initial": batch_1[1:],
-            "in_retry_phase": False,
-        },
+        batch_state=initial_batch_state,
         total_attempts=0,
         version=1,
         session_status="in_progress",
@@ -419,6 +463,216 @@ def _build_batch_summary(
     }
 
 
+def _build_mcq_wrong_preview(db: Session, wrong_ids: list[str]) -> list[dict[str, Any]]:
+    if not wrong_ids:
+        return []
+    q_rows = db.execute(
+        select(Question.id, Question.chapter_id, Question.question_number, Question.question_text)
+        .where(Question.id.in_(wrong_ids))
+    ).all()
+    q_map = {row.id: row for row in q_rows}
+    ch_map = {
+        row.id: row.chapter_number
+        for row in db.execute(select(Chapter.id, Chapter.chapter_number)).all()
+    }
+    previews: list[dict[str, Any]] = []
+    for qid in wrong_ids:
+        row = q_map.get(qid)
+        if not row:
+            continue
+        previews.append({
+            "question_id": qid,
+            "chapter_number": ch_map.get(row.chapter_id),
+            "question_number": row.question_number,
+            "question_text": row.question_text,
+        })
+    return previews
+
+
+def _submit_mcq_round_step(
+    db: Session,
+    session: LearningSession,
+    user_id: str,
+    question: Question,
+    selected_answer: str,
+    self_assessed_correct: bool | None,
+) -> dict[str, Any]:
+    """
+    Executes Round-by-Round MCQ mastery:
+    - Round 1 covers all MCQs in the session.
+    - Wrong answers accumulate into `round_wrong_ids`.
+    - Once all questions in the round are answered, only wrong questions repeat
+      (shuffled) in Round 2, Round 3, ... until zero wrong answers remain (100% accuracy).
+    """
+    batch_state = dict(session.batch_state or {})
+    round_num = int(batch_state.get("round_number", session.current_batch or 1))
+    round_q_ids = list(batch_state.get("round_question_ids", session.question_order or []))
+    remaining_in_round = [qid for qid in batch_state.get("remaining_in_round", []) if qid != question.id]
+
+    if question.id not in round_q_ids or (
+        question.id != session.current_question_id and question.id not in batch_state.get("remaining_in_round", [])
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please answer the current question in this round before advancing.",
+        )
+
+    if question.correct_answer is None:
+        is_correct = bool(self_assessed_correct) if self_assessed_correct is not None else True
+    else:
+        is_correct = selected_answer.strip() == question.correct_answer.strip()
+
+    prev_attempts = db.scalars(
+        select(LearningAttempt.id).where(
+            LearningAttempt.session_id == session.id,
+            LearningAttempt.question_id == question.id,
+        )
+    ).all()
+    attempt_number = len(prev_attempts) + 1
+
+    db.add(
+        LearningAttempt(
+            user_id=user_id,
+            session_id=session.id,
+            question_id=question.id,
+            selected_answer=selected_answer,
+            is_correct=is_correct,
+            attempt_number=attempt_number,
+        )
+    )
+
+    q_order = list(session.question_order or [])
+    completed = list(session.completed_questions or [])
+    first_correct = list(session.first_attempt_correct or [])
+    required_retry = list(session.required_retry_questions or [])
+    round_wrong_ids = list(batch_state.get("round_wrong_ids", []))
+
+    if is_correct:
+        if question.id not in completed:
+            completed.append(question.id)
+        if attempt_number == 1 and question.id not in required_retry and question.id not in first_correct:
+            first_correct.append(question.id)
+        round_wrong_ids = [qid for qid in round_wrong_ids if qid != question.id]
+    else:
+        if question.id not in required_retry:
+            required_retry.append(question.id)
+        if question.id not in round_wrong_ids:
+            round_wrong_ids.append(question.id)
+
+    round_summary: dict[str, Any] | None = None
+    if remaining_in_round:
+        next_question_id: str | None = remaining_in_round[0]
+        next_remaining = remaining_in_round[1:]
+        next_round_num = round_num
+        next_round_q_ids = round_q_ids
+        next_wrong_ids = round_wrong_ids
+        pending_summary = None
+        session.retry_queue = list(round_wrong_ids)
+    else:
+        # Completed every question in this round — build scorecard & schedule next round if wrong > 0
+        total_in_round = len(round_q_ids)
+        wrong_count = len(round_wrong_ids)
+        correct_count = max(0, total_in_round - wrong_count)
+        overall_total = len(q_order)
+        round_summary = {
+            "round_number": round_num,
+            "total_in_round": total_in_round,
+            "correct_in_round": correct_count,
+            "wrong_in_round": wrong_count,
+            "overall_completed": len(completed),
+            "overall_total": overall_total,
+            "accuracy_percent": round((len(completed) / overall_total) * 100, 1) if overall_total else 0.0,
+            "wrong_questions": _build_mcq_wrong_preview(db, round_wrong_ids),
+            "next_round_number": None,
+            "next_round_count": 0,
+            "session_completed": False,
+        }
+
+        if round_wrong_ids:
+            next_round_num = round_num + 1
+            next_round_q_ids = list(round_wrong_ids)
+            random.shuffle(next_round_q_ids)
+            session.current_batch = next_round_num
+            next_question_id = next_round_q_ids[0]
+            next_remaining = next_round_q_ids[1:]
+            next_wrong_ids = []
+            session.retry_queue = list(next_round_q_ids)
+            round_summary["next_round_number"] = next_round_num
+            round_summary["next_round_count"] = len(next_round_q_ids)
+            pending_summary = round_summary
+        else:
+            session.session_status = "completed"
+            session.retry_queue = []
+            next_question_id = None
+            next_round_num = round_num
+            next_round_q_ids = round_q_ids
+            next_remaining = []
+            next_wrong_ids = []
+            round_summary["session_completed"] = True
+            pending_summary = None
+
+    session.completed_questions = completed
+    session.first_attempt_correct = first_correct
+    session.required_retry_questions = required_retry
+    session.batch_state = {
+        "flow": "mcq_rounds",
+        "round_number": next_round_num,
+        "round_question_ids": next_round_q_ids,
+        "remaining_in_round": next_remaining,
+        "round_wrong_ids": next_wrong_ids,
+        "pending_round_summary": pending_summary,
+    }
+    session.current_question_id = next_question_id
+    session.total_attempts = (session.total_attempts or 0) + 1
+    session.version = (session.version or 1) + 1
+    session.updated_at = utcnow()
+
+    db.commit()
+    db.refresh(session)
+
+    explanation = question.explanation
+    if not is_correct and question.correct_answer and not explanation:
+        correct_opt = next(
+            (opt["text"] for opt in (question.options or []) if opt.get("key") == question.correct_answer),
+            question.answer_text or "",
+        )
+        explanation = (
+            f"Your selected option is incorrect. According to the source study material, "
+            f"the correct answer is: {question.correct_answer}). {correct_opt}"
+        )
+
+    return {
+        "is_correct": is_correct,
+        "attempt_number": attempt_number,
+        "correct_answer": question.correct_answer,
+        "answer_text": question.answer_text,
+        "explanation": explanation,
+        "added_to_retry_queue": not is_correct,
+        "batch_completed": None,
+        "batch_unlocked_next": False,
+        "session_completed": session.session_status == "completed",
+        "batch_summary": None,
+        "round_summary": round_summary,
+        "session": serialize_session_state(db, session),
+    }
+
+
+def acknowledge_mcq_round_summary(db: Session, user_id: str, session_id: str) -> dict[str, Any]:
+    session = db.get(LearningSession, session_id)
+    if not session or session.user_id != user_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Learning session not found.")
+
+    batch_state = dict(session.batch_state or {})
+    if batch_state.get("pending_round_summary") is not None:
+        batch_state["pending_round_summary"] = None
+        session.batch_state = batch_state
+        session.updated_at = utcnow()
+        db.commit()
+        db.refresh(session)
+
+    return serialize_session_state(db, session)
+
+
 def submit_learning_answer(
     db: Session,
     user_id: str,
@@ -443,6 +697,16 @@ def submit_learning_answer(
     question = db.get(Question, question_id)
     if not question:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Question not found.")
+
+    if (session.batch_state or {}).get("flow") == "mcq_rounds":
+        return _submit_mcq_round_step(
+            db=db,
+            session=session,
+            user_id=user_id,
+            question=question,
+            selected_answer=selected_answer,
+            self_assessed_correct=self_assessed_correct,
+        )
 
     q_order = list(session.question_order or [])
     batch_number_before = session.current_batch
@@ -617,6 +881,7 @@ def submit_learning_answer(
         "batch_unlocked_next": batch_unlocked_next,
         "session_completed": session.session_status == "completed",
         "batch_summary": batch_summary,
+        "round_summary": None,
         "session": serialize_session_state(db, session),
     }
 

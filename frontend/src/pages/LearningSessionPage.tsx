@@ -20,6 +20,7 @@ import { RichAnswerText } from '../components/RichAnswerText';
 import type {
   LearningAnswerFeedback,
   LearningBatchSummary,
+  LearningRoundSummary,
   LearningSessionState,
 } from '../types';
 import { QUESTION_TYPE_LABELS } from '../utils/format';
@@ -39,6 +40,7 @@ export const LearningSessionPage: React.FC = () => {
   const [loadingReveal, setLoadingReveal] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<LearningAnswerFeedback | null>(null);
   const [activeBatchSummary, setActiveBatchSummary] = useState<LearningBatchSummary | null>(null);
+  const [activeRoundSummary, setActiveRoundSummary] = useState<LearningRoundSummary | null>(null);
   const [pendingNextSession, setPendingNextSession] = useState<LearningSessionState | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,6 +56,9 @@ export const LearningSessionPage: React.FC = () => {
           return;
         }
         setSession(s);
+        if (s.pending_round_summary) {
+          setActiveRoundSummary(s.pending_round_summary);
+        }
         try {
           const raw = localStorage.getItem(draftKey);
           if (raw) {
@@ -158,6 +163,12 @@ export const LearningSessionPage: React.FC = () => {
 
   const handleNextQuestion = () => {
     if (!feedback) return;
+    if (feedback.round_summary) {
+      setActiveRoundSummary(feedback.round_summary);
+      setPendingNextSession(feedback.session);
+      resetQuestionInputs();
+      return;
+    }
     if (feedback.batch_summary) {
       setActiveBatchSummary(feedback.batch_summary);
       setPendingNextSession(feedback.session);
@@ -169,6 +180,27 @@ export const LearningSessionPage: React.FC = () => {
       return;
     }
     setSession(feedback.session);
+    resetQuestionInputs();
+  };
+
+  const handleContinueFromRoundSummary = async () => {
+    const nextSess = pendingNextSession || session;
+    if (!nextSess) return;
+    if (activeRoundSummary?.session_completed || nextSess.session_status === 'completed') {
+      navigate(`/learning/results/${nextSess.id}`);
+      return;
+    }
+    try {
+      const acked = await apiRequest<LearningSessionState>(
+        `/api/learning/sessions/${nextSess.id}/continue-round`,
+        { method: 'POST' }
+      );
+      setSession(acked);
+    } catch {
+      setSession({ ...nextSess, pending_round_summary: null });
+    }
+    setPendingNextSession(null);
+    setActiveRoundSummary(null);
     resetQuestionInputs();
   };
 
@@ -233,6 +265,119 @@ export const LearningSessionPage: React.FC = () => {
 
   if (!session) {
     return null;
+  }
+
+  // Dedicated MCQ Round-by-Round Summary View (repeat only incorrect questions until 100%)
+  if (activeRoundSummary) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <div className="text-xs font-semibold text-navy-700">{session.chapter_title}</div>
+              <h1 className="text-xl sm:text-2xl font-bold text-navy-900 mt-0.5">
+                Round {activeRoundSummary.round_number} Complete ({activeRoundSummary.total_in_round} Questions)
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                {activeRoundSummary.wrong_in_round > 0
+                  ? `Only the ${activeRoundSummary.wrong_in_round} incorrectly answered questions below will be repeated in Round ${activeRoundSummary.next_round_number}. Keep going until you reach 100% accuracy!`
+                  : `Amazing! You answered all questions correctly and achieved 100% mastery across all ${activeRoundSummary.overall_total} MCQs!`}
+              </p>
+            </div>
+            <span
+              className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${
+                activeRoundSummary.wrong_in_round > 0
+                  ? 'bg-red-100 text-red-800'
+                  : 'bg-emerald-100 text-emerald-800'
+              }`}
+            >
+              {activeRoundSummary.wrong_in_round > 0
+                ? `${activeRoundSummary.wrong_in_round} Incorrect to Repeat`
+                : '100% Accuracy Achieved!'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-center">
+              <div className="text-2xl font-bold text-navy-900 tabular-nums">
+                {activeRoundSummary.total_in_round}
+              </div>
+              <div className="text-xs text-slate-600 mt-0.5">Asked in Round {activeRoundSummary.round_number}</div>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-center">
+              <div className="text-2xl font-bold text-emerald-700 tabular-nums">
+                {activeRoundSummary.correct_in_round}
+              </div>
+              <div className="text-xs font-semibold text-emerald-900 mt-0.5">Correct in Round</div>
+            </div>
+            <div className="rounded-xl border border-red-200 bg-red-50/70 p-3.5 text-center">
+              <div className="text-2xl font-bold text-red-700 tabular-nums">
+                {activeRoundSummary.wrong_in_round}
+              </div>
+              <div className="text-xs font-semibold text-red-900 mt-0.5">Incorrect (Repeat Next)</div>
+            </div>
+            <div className="rounded-xl border border-navy-200 bg-navy-50/60 p-3.5 text-center">
+              <div className="text-2xl font-bold text-navy-900 tabular-nums">
+                {activeRoundSummary.overall_completed}/{activeRoundSummary.overall_total}
+              </div>
+              <div className="text-xs text-navy-800 mt-0.5">Mastered ({activeRoundSummary.accuracy_percent}%)</div>
+            </div>
+          </div>
+
+          {activeRoundSummary.wrong_questions.length > 0 && (
+            <div className="space-y-2.5">
+              <h2 className="text-sm font-bold text-navy-900">
+                Incorrect Questions Selected for Round {activeRoundSummary.next_round_number} ({activeRoundSummary.wrong_questions.length})
+              </h2>
+              <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
+                {activeRoundSummary.wrong_questions.map((wq, idx) => (
+                  <div
+                    key={wq.question_id}
+                    className="rounded-xl border border-red-200 bg-red-50/40 px-3.5 py-2.5 flex items-start gap-2.5"
+                  >
+                    <span className="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold shrink-0">
+                      #{idx + 1}
+                    </span>
+                    <div className="min-w-0 text-xs sm:text-sm text-slate-900">
+                      <span className="font-semibold text-navy-800 mr-1.5">
+                        Ch {wq.chapter_number} • Q{wq.question_number}:
+                      </span>
+                      <span className="break-words">{wq.question_text}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <button
+            onClick={() => void handleContinueFromRoundSummary()}
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-white text-sm font-bold ${
+              activeRoundSummary.wrong_in_round > 0
+                ? 'bg-red-600 hover:bg-red-700'
+                : 'bg-emerald-600 hover:bg-emerald-700'
+            }`}
+          >
+            {activeRoundSummary.session_completed ? (
+              <>
+                View Final 100% Results <ArrowRight className="w-4 h-4" />
+              </>
+            ) : (
+              <>
+                <RefreshCw className="w-4 h-4" />
+                Start Round {activeRoundSummary.next_round_number} — Repeat {activeRoundSummary.next_round_count} Incorrect Questions
+              </>
+            )}
+          </button>
+        </div>
+
+        <div className="text-center">
+          <Link to="/dashboard" className="text-xs text-slate-500 hover:text-navy-800 underline">
+            Return to Dashboard (progress is saved automatically)
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   // Dedicated 5-Question Batch Summary View (shows how many Yes vs No before retrying missed questions)
@@ -424,80 +569,131 @@ export const LearningSessionPage: React.FC = () => {
 
   const typeInfo = QUESTION_TYPE_LABELS[currentQ.question_type];
   const displaySession = feedback ? feedback.session : session;
+  const isMcqRounds = displaySession.learning_flow === 'mcq_rounds';
+  const finishedRound = feedback?.round_summary || null;
+  const roundNum = finishedRound
+    ? finishedRound.round_number
+    : displaySession.round_number || displaySession.current_batch || 1;
+  const roundTotal = finishedRound
+    ? finishedRound.total_in_round
+    : displaySession.round_total_questions || displaySession.total_questions;
+  const roundIndex = finishedRound
+    ? finishedRound.total_in_round
+    : displaySession.round_current_index || 1;
+  const roundAnswered = finishedRound
+    ? finishedRound.total_in_round
+    : displaySession.round_answered_count || 0;
+  const roundCorrect = finishedRound
+    ? finishedRound.correct_in_round
+    : displaySession.round_correct_count || 0;
+  const roundWrong = finishedRound
+    ? finishedRound.wrong_in_round
+    : displaySession.round_wrong_count || 0;
   const retryCount = displaySession.retry_queue.length;
   const hasNextBatch = displaySession.current_batch < displaySession.total_batches;
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      {/* Top Batch & Progress Bar */}
+      {/* Top Batch / Round & Progress Bar */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-xs font-semibold text-navy-700">{session.chapter_title}</div>
-            <div className="text-sm font-bold text-slate-900 mt-0.5">
-              Batch {displaySession.current_batch} of {displaySession.total_batches}
-              {displaySession.in_retry_phase && (
-                <span className="ml-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-bold">
-                  <RefreshCw className="w-3 h-3" /> Retry Queue
+            {isMcqRounds ? (
+              <div className="text-sm font-bold text-slate-900 mt-0.5 flex flex-wrap items-center gap-2">
+                <span>
+                  Round {roundNum} • Question {roundIndex} of {roundTotal}
                 </span>
-              )}
-            </div>
+                {roundNum > 1 && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-bold">
+                    <RefreshCw className="w-3 h-3" /> Repeating Missed Questions
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className="text-sm font-bold text-slate-900 mt-0.5">
+                Batch {displaySession.current_batch} of {displaySession.total_batches}
+                {displaySession.in_retry_phase && (
+                  <span className="ml-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-bold">
+                    <RefreshCw className="w-3 h-3" /> Retry Queue
+                  </span>
+                )}
+              </div>
+            )}
           </div>
           <div className="text-right">
-            <div className="text-xs text-slate-500">Overall Progress</div>
+            <div className="text-xs text-slate-500">
+              {isMcqRounds ? 'Mastered Overall' : 'Overall Progress'}
+            </div>
             <div className="text-base font-bold text-navy-900 tabular-nums">
               {displaySession.completed_count} / {displaySession.total_questions} ({displaySession.progress_percent}%)
             </div>
           </div>
         </div>
 
-        {/* 5-Question Batch Visual Indicator */}
-        <div className="flex flex-wrap items-center gap-2">
-          {displaySession.batch_question_ids.map((qid, idx) => {
-            const done = displaySession.batch_completed_ids.includes(qid);
-            const inRetry = displaySession.retry_queue.includes(qid);
-            const isCurrent = qid === currentQ.id && !feedback;
-            return (
-              <div
-                key={qid}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                  done
-                    ? 'bg-emerald-50 border-emerald-400 text-emerald-800'
-                    : inRetry
-                      ? 'bg-red-50 border-red-400 text-red-700'
-                      : isCurrent
-                        ? 'bg-navy-800 border-navy-800 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-600'
-                }`}
-              >
-                {done ? (
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                ) : inRetry ? (
-                  <RefreshCw className="w-3.5 h-3.5" />
-                ) : null}
-                Q{idx + 1}
-              </div>
-            );
-          })}
-
-          {hasNextBatch && (
-            <div className="w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center sm:justify-start gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium">
-              {feedback?.batch_unlocked_next ? (
-                <>
-                  <Unlock className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-700 font-semibold">
-                    Batch {displaySession.current_batch} Unlocked!
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Lock className="w-3.5 h-3.5" />
-                  Batch {displaySession.current_batch + 1} Locked
-                </>
-              )}
+        {/* Round Progress / 5-Question Batch Visual Indicator */}
+        {isMcqRounds ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold tabular-nums">
+                Round {roundNum} Correct: {roundCorrect}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-red-700 font-semibold tabular-nums">
+                Incorrect (Will Repeat): {roundWrong}
+              </span>
             </div>
-          )}
-        </div>
+            <span className="text-slate-500 font-medium tabular-nums">
+              Remaining in Round {roundNum}: {Math.max(0, roundTotal - roundAnswered)}
+            </span>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            {displaySession.batch_question_ids.map((qid, idx) => {
+              const done = displaySession.batch_completed_ids.includes(qid);
+              const inRetry = displaySession.retry_queue.includes(qid);
+              const isCurrent = qid === currentQ.id && !feedback;
+              return (
+                <div
+                  key={qid}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                    done
+                      ? 'bg-emerald-50 border-emerald-400 text-emerald-800'
+                      : inRetry
+                        ? 'bg-red-50 border-red-400 text-red-700'
+                        : isCurrent
+                          ? 'bg-navy-800 border-navy-800 text-white'
+                          : 'bg-slate-50 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  {done ? (
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  ) : inRetry ? (
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  ) : null}
+                  Q{idx + 1}
+                </div>
+              );
+            })}
+
+            {hasNextBatch && (
+              <div className="w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center sm:justify-start gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium">
+                {feedback?.batch_unlocked_next ? (
+                  <>
+                    <Unlock className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-emerald-700 font-semibold">
+                      Batch {displaySession.current_batch} Unlocked!
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-3.5 h-3.5" />
+                    Batch {displaySession.current_batch + 1} Locked
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Overall Progress Track */}
         <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -508,12 +704,20 @@ export const LearningSessionPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Retry Queue Alert */}
-      {retryCount > 0 && !feedback?.batch_unlocked_next && (
+      {/* Retry Queue / Round Info Banner */}
+      {!isMcqRounds && retryCount > 0 && !feedback?.batch_unlocked_next && (
         <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-red-800">
           <RefreshCw className="w-4 h-4 shrink-0" />
           <span>
             <strong>{retryCount}</strong> question(s) in the retry queue. The next batch will not unlock until all 5 questions in this batch are answered correctly.
+          </span>
+        </div>
+      )}
+      {isMcqRounds && roundNum > 1 && (
+        <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-red-800">
+          <RefreshCw className="w-4 h-4 shrink-0" />
+          <span>
+            <strong>Round {roundNum}:</strong> Practising only the <strong>{roundTotal}</strong> incorrect question(s) from Round {roundNum - 1}. Any wrong answer now will repeat in Round {roundNum + 1}.
           </span>
         </div>
       )}
@@ -828,7 +1032,9 @@ export const LearningSessionPage: React.FC = () => {
                 </h3>
                 {feedback.added_to_retry_queue && (
                   <p className="text-xs text-red-800 font-medium mt-0.5">
-                    This question has been added to the retry queue. You must answer all 5 questions in this batch correctly before the next batch unlocks.
+                    {isMcqRounds
+                      ? 'Marked for repeat — this incorrect question will be asked again in the next round.'
+                      : 'This question has been added to the retry queue. You must answer all 5 questions in this batch correctly before the next batch unlocks.'}
                   </p>
                 )}
                 {feedback.batch_completed && (
@@ -860,11 +1066,13 @@ export const LearningSessionPage: React.FC = () => {
                 onClick={handleNextQuestion}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold"
               >
-                {feedback.batch_summary
-                  ? `View Batch ${feedback.batch_summary.batch_number} Summary (${feedback.batch_summary.total_questions} Questions)`
-                  : feedback.session_completed
-                    ? 'View Results'
-                    : 'Next Question'}
+                {feedback.round_summary
+                  ? `View Round ${feedback.round_summary.round_number} Summary (${feedback.round_summary.total_in_round} Questions)`
+                  : feedback.batch_summary
+                    ? `View Batch ${feedback.batch_summary.batch_number} Summary (${feedback.batch_summary.total_questions} Questions)`
+                    : feedback.session_completed
+                      ? 'View Results'
+                      : 'Next Question'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

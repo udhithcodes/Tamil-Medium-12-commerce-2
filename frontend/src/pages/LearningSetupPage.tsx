@@ -87,7 +87,7 @@ export const LearningSetupPage: React.FC = () => {
           Learning Exam Setup
         </h1>
         <p className="text-sm text-slate-600 mt-1">
-          Uses the 5-Question Retry System: wrong questions repeat in the retry queue until every question in the current batch of 5 is answered correctly before unlocking the next batch.
+          <strong>1-Mark MCQs</strong> use Round-by-Round Mastery (finish all MCQs in Round 1, then repeat only incorrect ones in Round 2, 3… until 100%). <strong>2M / 3M / 5M</strong> use the 5-Question Batch Retry System.
         </p>
       </div>
 
@@ -106,11 +106,27 @@ export const LearningSetupPage: React.FC = () => {
                 <div>
                   <div className="font-semibold text-sm text-slate-900">{s.chapter_title}</div>
                   <div className="text-xs text-slate-500">
-                    Batch {s.current_batch}/{s.total_batches} • Completed: {s.completed_count}/{s.total_questions} ({s.progress_percent}%)
-                    {s.retry_queue.length > 0 && (
-                      <span className="ml-2 text-red-600 font-semibold">
-                        • Retry Queue: {s.retry_queue.length}
-                      </span>
+                    {s.learning_flow === 'mcq_rounds' ? (
+                      <>
+                        Round {s.round_number || s.current_batch} (
+                        {s.round_answered_count ?? 0}/{s.round_total_questions ?? s.total_questions}) • Mastered:{' '}
+                        {s.completed_count}/{s.total_questions} ({s.progress_percent}%)
+                        {(s.round_wrong_count ?? 0) > 0 && (
+                          <span className="ml-2 text-red-600 font-semibold">
+                            • To Repeat: {s.round_wrong_count}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        Batch {s.current_batch}/{s.total_batches} • Completed: {s.completed_count}/
+                        {s.total_questions} ({s.progress_percent}%)
+                        {s.retry_queue.length > 0 && (
+                          <span className="ml-2 text-red-600 font-semibold">
+                            • Retry Queue: {s.retry_queue.length}
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>

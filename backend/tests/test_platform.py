@@ -543,3 +543,117 @@ def test_two_and_three_mark_point_checklist_and_batch_summary():
     assert final_summary["has_retry_questions"] is False
     assert last_res["batch_unlocked_next"] is True
     assert last_res["session"]["current_batch"] == 2
+
+
+def test_mcq_round_by_round_wrong_question_repetition():
+    # Exact user workflow: 140 MCQs -> 90 correct / 50 wrong in Round 1 ->
+    # 50 repeated in Round 2 (40 correct / 10 wrong) -> 10 repeated in Round 3 -> 100% accuracy!
+    start = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={"question_types": ["mcq"], "restart": True},
+    )
+    assert start.status_code == 200
+    sess = start.json()
+    assert sess["learning_flow"] == "mcq_rounds"
+    assert sess["total_questions"] == 140
+    assert sess["round_number"] == 1
+    assert sess["round_total_questions"] == 140
+
+    with SessionLocal() as db:
+        q_keys = {q.id: q.correct_answer for q in db.query(Question).filter(Question.question_type == "mcq").all()}
+
+    # Round 1: answer all 140 questions (first 90 correct, last 50 wrong) without stopping at batches of 5
+    wrong_round_1 = set()
+    curr_sess = sess
+    last_fb = None
+    for idx in range(140):
+        curr_q = curr_sess["current_question"]
+        is_right = idx < 90
+        if not is_right:
+            wrong_round_1.add(curr_q["id"])
+        ans = q_keys[curr_q["id"]] if is_right else _wrong_option(q_keys[curr_q["id"]])
+        r = client.post(
+            "/api/learning/answer",
+            headers=STUDENT_A,
+            json={"session_id": sess["id"], "question_id": curr_q["id"], "selected_answer": ans},
+        )
+        assert r.status_code == 200
+        last_fb = r.json()
+        curr_sess = last_fb["session"]
+
+    rs1 = last_fb["round_summary"]
+    assert rs1 is not None
+    assert rs1["round_number"] == 1
+    assert rs1["total_in_round"] == 140
+    assert rs1["correct_in_round"] == 90
+    assert rs1["wrong_in_round"] == 50
+    assert rs1["next_round_number"] == 2
+    assert rs1["next_round_count"] == 50
+    assert rs1["session_completed"] is False
+
+    # Browser resume preserves pending round summary until acknowledged
+    resumed = client.get(f"/api/learning/resume?session_id={sess['id']}", headers=STUDENT_A).json()
+    assert resumed["pending_round_summary"]["round_number"] == 1
+    cont = client.post(f"/api/learning/sessions/{sess['id']}/continue-round", headers=STUDENT_A).json()
+    assert cont["pending_round_summary"] is None
+    assert cont["round_number"] == 2
+    assert cont["round_total_questions"] == 50
+
+    # Round 2: ONLY the 50 incorrect questions are asked (40 right, 10 wrong)
+    seen_round_2 = set()
+    wrong_round_2 = set()
+    curr_sess = cont
+    for idx in range(50):
+        curr_q = curr_sess["current_question"]
+        seen_round_2.add(curr_q["id"])
+        is_right = idx < 40
+        if not is_right:
+            wrong_round_2.add(curr_q["id"])
+        ans = q_keys[curr_q["id"]] if is_right else _wrong_option(q_keys[curr_q["id"]])
+        last_fb = client.post(
+            "/api/learning/answer",
+            headers=STUDENT_A,
+            json={"session_id": sess["id"], "question_id": curr_q["id"], "selected_answer": ans},
+        ).json()
+        curr_sess = last_fb["session"]
+
+    assert seen_round_2 == wrong_round_1
+    rs2 = last_fb["round_summary"]
+    assert rs2["round_number"] == 2
+    assert rs2["total_in_round"] == 50
+    assert rs2["correct_in_round"] == 40
+    assert rs2["wrong_in_round"] == 10
+    assert rs2["next_round_number"] == 3
+    assert rs2["next_round_count"] == 10
+
+    # Round 3: ONLY the 10 remaining incorrect questions are asked -> all 10 answered right -> 100% complete!
+    client.post(f"/api/learning/sessions/{sess['id']}/continue-round", headers=STUDENT_A)
+    seen_round_3 = set()
+    for _ in range(10):
+        curr_q = curr_sess["current_question"]
+        seen_round_3.add(curr_q["id"])
+        last_fb = client.post(
+            "/api/learning/answer",
+            headers=STUDENT_A,
+            json={
+                "session_id": sess["id"],
+                "question_id": curr_q["id"],
+                "selected_answer": q_keys[curr_q["id"]],
+            },
+        ).json()
+        curr_sess = last_fb["session"]
+
+    assert seen_round_3 == wrong_round_2
+    assert last_fb["session_completed"] is True
+    rs3 = last_fb["round_summary"]
+    assert rs3["round_number"] == 3
+    assert rs3["total_in_round"] == 10
+    assert rs3["correct_in_round"] == 10
+    assert rs3["wrong_in_round"] == 0
+    assert rs3["session_completed"] is True
+    assert curr_sess["completed_count"] == 140
+    assert curr_sess["progress_percent"] == 100.0
+    assert curr_sess["first_attempt_correct_count"] == 90
+    assert curr_sess["required_retry_count"] == 50
+    assert curr_sess["total_attempts"] == 200

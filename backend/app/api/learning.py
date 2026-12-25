@@ -9,6 +9,7 @@ from app.database.session import get_db
 from app.models.entities import Chapter, LearningAttempt, LearningSession, Profile, Question
 from app.schemas.dto import LearningAnswerRequest, LearningRetryRequest, LearningStartRequest
 from app.services.learning_service import (
+    acknowledge_mcq_round_summary,
     get_learning_session_result,
     serialize_session_state,
     start_learning_session,
@@ -134,6 +135,15 @@ def api_retry_learning(
         mode="incorrect_only",
         restart=True,
     )
+
+
+@router.post("/sessions/{session_id}/continue-round")
+def api_continue_mcq_round(
+    session_id: str,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return acknowledge_mcq_round_summary(db, user.id, session_id)
 
 
 @router.get("/sessions/{session_id}/result")
