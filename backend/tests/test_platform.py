@@ -1307,3 +1307,96 @@ def test_interactive_2m_setup_payload_and_postgres_constraint_sync():
         finally:
             orig_learning_sync.ensure_postgres_mode_constraints = orig_attr
 
+
+def test_admin_student_analytics_and_detail_endpoints():
+    STUDENT_C = {
+        "X-Dev-User-Id": "44444444-4444-4444-4444-444444444444",
+        "X-Dev-User-Email": "student_c@test.com",
+        "X-Dev-User-Name": "Student C",
+        "X-Dev-User-Role": "student",
+    }
+    assert client.get("/api/profile", headers=STUDENT_C).status_code == 200
+
+    # Student C starts one in-progress exam (unsubmitted) and Student A has already submitted exams in prior tests
+    unsubmitted_start = client.post(
+        "/api/exams/start",
+        headers=STUDENT_C,
+        json={"exam_mode": "100_q", "include_descriptive": False, "duration_minutes": 30},
+    )
+    assert unsubmitted_start.status_code == 200
+    unsubmitted_exam_id = unsubmitted_start.json()["id"]
+
+    # RBAC: non-admin cannot inspect student progress endpoints
+    assert client.get("/api/admin/students", headers=STUDENT_A).status_code == 403
+    assert (
+        client.get(f"/api/admin/students/{STUDENT_A['X-Dev-User-Id']}", headers=STUDENT_A).status_code
+        == 403
+    )
+
+    # Admin overview includes engagement KPIs alongside existing content health keys
+    ov_res = client.get("/api/admin/overview", headers=ADMIN)
+    assert ov_res.status_code == 200
+    ov = ov_res.json()
+    assert ov["total_chapters"] == 28
+    assert ov["total_questions"] == 403
+    assert ov["student_exams_started"] >= ov["student_exams_completed"] >= 1
+    assert ov["in_progress_exams"] >= 1
+    assert ov["average_exam_score"] is not None
+    assert ov["total_learning_attempts"] >= 1
+    assert ov["learning_accuracy_percentage"] is not None
+    assert ov["active_students_7d"] >= 1
+
+    # Admin students list includes category breakdown + exam attendance + results
+    st_res = client.get("/api/admin/students", headers=ADMIN)
+    assert st_res.status_code == 200
+    students_map = {row["id"]: row for row in st_res.json()["students"]}
+
+    sa = students_map[STUDENT_A["X-Dev-User-Id"]]
+    assert sa["exams_completed"] >= 1
+    assert sa["exams_taken"] == sa["exams_completed"]
+    assert sa["exams_started"] >= sa["exams_completed"]
+    assert sa["best_exam_percentage"] is not None
+    assert sa["average_exam_percentage"] is not None
+    assert sa["latest_exam_percentage"] is not None
+    assert sa["last_active_at"] is not None
+    assert sa["category_progress"]["mcq"]["total"] == 140
+    assert sa["category_progress"]["very_short"]["total"] == 111
+    assert sa["category_progress"]["short"]["total"] == 84
+    assert sa["category_progress"]["long"]["total"] == 68
+    assert sa["total_chapters"] == 28
+
+    sc = students_map[STUDENT_C["X-Dev-User-Id"]]
+    assert sc["exams_started"] == 1
+    assert sc["exams_completed"] == 0
+    assert sc["exams_in_progress"] == 1
+    assert sc["latest_exam_percentage"] is None
+
+    # Student detail endpoint returns complete exam log, learning sessions, and 28-chapter breakdown
+    det_res = client.get(f"/api/admin/students/{STUDENT_A['X-Dev-User-Id']}", headers=ADMIN)
+    assert det_res.status_code == 200
+    det = det_res.json()
+    assert det["student"]["id"] == STUDENT_A["X-Dev-User-Id"]
+    assert len(det["real_exams"]) >= sa["exams_started"]
+    assert len(det["learning_sessions"]) >= 1
+    assert len(det["chapter_progress"]) == 28
+    assert any(ch["exam_questions_seen"] > 0 for ch in det["chapter_progress"])
+    assert len(det["recent_activity"]) >= 1
+
+    # Admin can open any student's completed exam result paper directly
+    completed_exam = next(ex for ex in det["real_exams"] if ex["has_result"])
+    admin_paper = client.get(f"/api/exams/{completed_exam['exam_id']}/result", headers=ADMIN)
+    assert admin_paper.status_code == 200
+
+    # Student C detail shows in-progress exam without fake score
+    det_c = client.get(f"/api/admin/students/{STUDENT_C['X-Dev-User-Id']}", headers=ADMIN)
+    assert det_c.status_code == 200
+    c_exams = det_c.json()["real_exams"]
+    assert len(c_exams) == 1
+    assert c_exams[0]["exam_id"] == unsubmitted_exam_id
+    assert c_exams[0]["exam_status"] == "in_progress"
+    assert c_exams[0]["has_result"] is False
+
+    # Unknown or non-student ID returns 404
+    assert client.get("/api/admin/students/00000000-0000-0000-0000-000000000000", headers=ADMIN).status_code == 404
+
+

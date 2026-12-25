@@ -15,9 +15,13 @@ from app.models.entities import (
     ExamQuestion,
     ExamResult,
     ExtractionReport,
-    LearningSession,
     Profile,
     Question,
+)
+from app.services.admin_analytics_service import (
+    build_admin_overview,
+    build_student_detail,
+    build_students_progress_list,
 )
 from app.schemas.dto import (
     AdminManualGradeRequest,
@@ -58,28 +62,7 @@ def admin_overview(
     admin: Profile = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    total_chapters = db.scalar(select(func.count(Chapter.id))) or 0
-    total_questions = db.scalar(select(func.count(Question.id))) or 0
-    verified_questions = db.scalar(select(func.count(Question.id)).where(Question.is_verified.is_(True))) or 0
-    published_questions = db.scalar(select(func.count(Question.id)).where(Question.is_published.is_(True))) or 0
-    needs_review = db.scalar(select(func.count(Question.id)).where(Question.needs_review.is_(True))) or 0
-    total_students = db.scalar(select(func.count(Profile.id)).where(Profile.role == "student")) or 0
-    total_exams = db.scalar(select(func.count(Exam.id))) or 0
-    pending_manual = db.scalar(
-        select(func.count(ExamResult.id)).where(ExamResult.manual_review_count > 0, ExamResult.pending_manual_marks > 0)
-    ) or 0
-
-    return {
-        "total_chapters": total_chapters,
-        "total_questions": total_questions,
-        "verified_questions": verified_questions,
-        "unverified_questions": total_questions - verified_questions,
-        "published_questions": published_questions,
-        "flagged_for_review": needs_review,
-        "total_students": total_students,
-        "total_exams": total_exams,
-        "exams_pending_manual_grading": pending_manual,
-    }
+    return build_admin_overview(db)
 
 
 @router.get("/extraction-report")
@@ -271,41 +254,16 @@ def admin_students_progress(
     admin: Profile = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    students = db.scalars(
-        select(Profile).where(Profile.role == "student").order_by(Profile.created_at.desc())
-    ).all()
-    total_q = db.scalar(select(func.count(Question.id)).where(Question.is_published.is_(True))) or 0
+    return {"students": build_students_progress_list(db)}
 
-    output = []
-    for st in students:
-        sessions = db.scalars(select(LearningSession).where(LearningSession.user_id == st.id)).all()
-        completed_ids = {qid for s in sessions for qid in (s.completed_questions or [])}
-        results = db.scalars(
-            select(ExamResult).where(ExamResult.user_id == st.id).order_by(ExamResult.submitted_at.desc())
-        ).all()
-        output.append({
-            "id": st.id,
-            "full_name": st.full_name,
-            "email": st.email,
-            "avatar_url": st.avatar_url,
-            "completed_questions": len(completed_ids),
-            "total_questions": total_q,
-            "learning_percentage": round((len(completed_ids) / total_q) * 100, 1) if total_q else 0.0,
-            "exams_taken": len(results),
-            "latest_exam_percentage": results[0].percentage if results else None,
-            "exams": [
-                {
-                    "exam_id": r.exam_id,
-                    "obtained_marks": r.obtained_marks,
-                    "total_marks": r.total_marks,
-                    "pending_manual_marks": r.pending_manual_marks,
-                    "percentage": r.percentage,
-                    "submitted_at": r.submitted_at.isoformat(),
-                }
-                for r in results[:5]
-            ],
-        })
-    return {"students": output}
+
+@router.get("/students/{student_id}")
+def admin_student_detail(
+    student_id: str,
+    admin: Profile = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return build_student_detail(db, student_id)
 
 
 @router.post("/exams/{exam_id}/grade")
