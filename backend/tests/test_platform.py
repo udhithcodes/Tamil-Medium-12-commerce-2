@@ -821,8 +821,9 @@ def test_interactive_2m_w3schools_section_and_retry_flow():
                 template_counts["fallback"] += 1
             else:
                 template_counts[spec["template_kind"]] += 1
-                assert len(spec["expected_answers"]) >= 2
+                assert len(spec["expected_answers"]) >= 1
                 assert len(spec["raw_options"]) > len(spec["expected_answers"])
+                assert len(set(spec["raw_options"])) == len(spec["raw_options"])
                 # Serializer must never leak expected_answers to the student
                 pub = serialize_learning_question(
                     q,
@@ -844,7 +845,7 @@ def test_interactive_2m_w3schools_section_and_retry_flow():
 
         assert template_counts["list"] >= 15
         assert template_counts["sentence"] >= 70
-        assert template_counts["fallback"] >= 1
+        assert template_counts["fallback"] == 0
 
     # Walk through Batch 1 of 2-mark questions: answer Q1, Q3, Q5 correctly and Q2, Q4 wrongly
     q_ids = sess["batch_question_ids"]
@@ -1087,7 +1088,8 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
                 kinds["fallback"] += 1
             else:
                 kinds[spec["template_kind"]] += 1
-                assert len(spec["expected_answers"]) >= 2
+                assert len(spec["expected_answers"]) >= 1
+                assert len(spec["raw_options"]) > len(spec["expected_answers"])
                 for seg in spec["segments"]:
                     if seg.get("content"):
                         assert "|" not in seg["content"]
@@ -1106,6 +1108,7 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
 
         assert kinds["list"] >= 10
         assert kinds["sentence"] >= 30
+        assert kinds["fallback"] == 0
 
     # Walk Batch 1 of Interactive 3-Marks: miss Q2, answer others right, then pass Q2 retry to unlock Batch 2
     q_ids = sess["batch_question_ids"]

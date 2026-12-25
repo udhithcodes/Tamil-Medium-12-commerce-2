@@ -83,7 +83,27 @@ export const LearningSessionPage: React.FC = () => {
               setSelectedOption(parsed.selectedOption || '');
               setDescriptiveInput(parsed.descriptiveInput || '');
               setPointChecks(parsed.pointChecks || {});
-              setPlacedChips(parsed.placedChips || {});
+              const validSpec = s.current_question?.interactive_2m;
+              if (validSpec && parsed.placedChips && typeof parsed.placedChips === 'object') {
+                const optionMap = new Map(validSpec.options.map((opt) => [opt.id, opt.text]));
+                const sanitized: Record<number, Interactive2MChipOption | null> = {};
+                for (const [k, chip] of Object.entries(parsed.placedChips)) {
+                  const idxNum = Number(k);
+                  const c = chip as Interactive2MChipOption | null;
+                  if (
+                    Number.isInteger(idxNum) &&
+                    idxNum >= 0 &&
+                    idxNum < validSpec.blank_count &&
+                    c &&
+                    optionMap.get(c.id) === c.text
+                  ) {
+                    sanitized[idxNum] = c;
+                  }
+                }
+                setPlacedChips(sanitized);
+              } else {
+                setPlacedChips({});
+              }
               if (Array.isArray(parsed.readingChecks) && parsed.readingChecks.length === 3) {
                 setReadingChecks([
                   Boolean(parsed.readingChecks[0]),
@@ -665,6 +685,7 @@ export const LearningSessionPage: React.FC = () => {
     }
     if (placedChips[blankIdx]) {
       setPlacedChips((prev) => ({ ...prev, [blankIdx]: null }));
+      setActiveBlankIdx(null);
       return;
     }
     setActiveBlankIdx((prev) => (prev === blankIdx ? null : blankIdx));
@@ -995,11 +1016,12 @@ export const LearningSessionPage: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2 bg-ivory border border-sand-border rounded-xl px-3.5 py-2.5">
               <div>
                 <div className="text-xs sm:text-sm font-bold text-espresso">
-                  Complete the Answer ({interactiveSpec.blank_count} Blanks)
+                  Complete the Answer ({interactiveSpec.blank_count}{' '}
+                  {interactiveSpec.blank_count === 1 ? 'Blank' : 'Blanks'})
                 </div>
                 <div className="text-[11px] text-slate-600">
                   {selectedChip
-                    ? `Selected "${selectedChip.text}" — now tap an empty box below to place it.`
+                    ? `Selected "${selectedChip.text}" — now tap a blank box above to place it.`
                     : activeBlankIdx !== null
                       ? `Blank #${activeBlankIdx + 1} selected — tap an option below to fill it.`
                       : 'Tap an option below and tap a blank box above to place it (tap a filled box to remove).'}
@@ -1162,7 +1184,9 @@ export const LearningSessionPage: React.FC = () => {
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   {allInteractiveBlanksFilled
                     ? 'Submit Answer'
-                    : `Place Answers in All Blanks (${interactiveSpec.blank_count - filledBlanksCount} Left)`}
+                    : interactiveSpec.blank_count === 1
+                      ? 'Place Answer in the Blank (1 Left)'
+                      : `Place Answers in All Blanks (${interactiveSpec.blank_count - filledBlanksCount} Left)`}
                 </button>
               )}
 

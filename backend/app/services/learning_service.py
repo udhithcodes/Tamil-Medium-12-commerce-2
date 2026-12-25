@@ -25,7 +25,7 @@ _TAMIL_STOPWORDS = {
     "பெறும்", "கொண்டு", "இருக்கும்", "பற்றி", "கொள்ள", "வகை", "கூறுகிறது", "ஆவார்",
     "அழைக்கப்படுகிறது", "அழைக்கப்படுகிறார்கள்", "உள்ளன", "வரும்", "தரும்", "செயல்முறை",
     "முறை", "செயல்படும்", "நடைபெறும்", "பயன்படுத்தப்படும்", "ஏற்படும்", "உருவாக்கப்பட்ட",
-    "அடிப்படையில்", "பொறுத்து", "செய்வதற்கான", "விடாதீர்கள்", "போகும்",
+    "அடிப்படையில்", "பொறுத்து", "செய்வதற்கான", "போகும்",
 }
 
 
@@ -292,7 +292,34 @@ def _build_interactive_2m_spec(
         if len(selected) >= desired_blanks:
             break
 
+    # Fallback Pass 2: For compact proverbs/definitions (<2 spaced blanks), allow adjacent distinct keywords
     if len(selected) < 2:
+        for _, wi, core in candidates_scored:
+            if all(wi != sel_wi and core != sel_core for sel_wi, sel_core in selected):
+                selected.append((wi, core))
+            if len(selected) >= 2:
+                break
+
+    # Fallback Pass 3: Ensure 1-word answers or q-word-heavy answers still produce at least 1 interactive blank
+    if not selected:
+        fallback_scored: list[tuple[int, int, int, str]] = []
+        for wi, tok in enumerate(words):
+            _, core, _ = _strip_edge_punct(tok)
+            if (
+                len(core) >= 2
+                and not core.startswith("-")
+                and not any(ch in core for ch in ("•", "|", "├", "└", "─", "→"))
+                and not core.isdigit()
+            ):
+                not_q = 1 if core not in q_words else 0
+                not_stop = 1 if core not in _TAMIL_STOPWORDS else 0
+                fallback_scored.append((not_q, not_stop, len(core), -wi, wi, core))
+        fallback_scored.sort(reverse=True)
+        if fallback_scored:
+            best = fallback_scored[0]
+            selected.append((best[4], best[5]))
+
+    if not selected:
         return None
 
     selected.sort(key=lambda x: x[0])
@@ -323,7 +350,7 @@ def _build_interactive_2m_spec(
     } | q_words
     dist_cands = [w for w in word_pool if _norm_answer_token(w) not in used_words]
     rng.shuffle(dist_cands)
-    dist_count = 3 if len(expected) >= 4 else 2
+    dist_count = 3 if (len(expected) == 1 or len(expected) >= 4) else 2
     distractors = dist_cands[:dist_count]
 
     return {
