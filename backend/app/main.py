@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import admin, chapters, exams, learning, profile
 from app.core.config import get_settings
 from app.core.rate_limit import SimpleRateLimitMiddleware
+from app.database.schema_sync import ensure_postgres_mode_constraints
 from app.database.seed import seed_database_if_empty
 from app.database.session import Base, SessionLocal, engine
 from app.models import entities  # noqa: F401  (register metadata)
@@ -29,6 +30,8 @@ async def lifespan(_app: FastAPI):
         Base.metadata.create_all(bind=engine)
         with SessionLocal() as db:
             seed_database_if_empty(db)
+    elif settings.is_postgres:
+        ensure_postgres_mode_constraints(engine)
     elif is_vercel and not settings.is_postgres:
         logger.error("DATABASE_URL is not configured on Vercel; PostgreSQL connection required.")
     logger.info("Started %s (env=%s)", settings.app_name, settings.environment)

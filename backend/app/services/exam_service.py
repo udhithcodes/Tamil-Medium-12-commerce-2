@@ -7,8 +7,10 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app.database.schema_sync import ensure_postgres_mode_constraints
 from app.models.entities import Chapter, Exam, ExamQuestion, ExamResult, Question, utcnow
 from app.schemas.dto import ExamAutosaveItem
 
@@ -173,41 +175,55 @@ def start_real_exam(
     dur_seconds = (duration_minutes or default_duration_min) * 60
     start_ts = utcnow()
     end_ts = start_ts + timedelta(seconds=dur_seconds)
+    ensure_postgres_mode_constraints(db.get_bind())
 
-    exam = Exam(
-        user_id=user_id,
-        exam_title=exam_title or default_title,
-        exam_mode=exam_mode,
-        chapter_ids=chapter_ids,
-        include_descriptive=include_descriptive,
-        total_questions=len(selected_questions),
-        current_question_index=0,
-        duration_seconds=dur_seconds,
-        start_time=start_ts,
-        end_time=end_ts,
-        remaining_time=dur_seconds,
-        exam_status="in_progress",
-        version=1,
-    )
-    db.add(exam)
-    db.flush()
-
-    for order_idx, q in enumerate(selected_questions):
-        db.add(
-            ExamQuestion(
-                exam_id=exam.id,
-                question_id=q.id,
-                question_order=order_idx,
-                is_visited=(order_idx == 0),
-                is_answered=False,
-                is_marked_for_review=False,
-                evaluation_status="pending",
-            )
+    for attempt in range(2):
+        exam = Exam(
+            user_id=user_id,
+            exam_title=exam_title or default_title,
+            exam_mode=exam_mode,
+            chapter_ids=chapter_ids,
+            include_descriptive=include_descriptive,
+            total_questions=len(selected_questions),
+            current_question_index=0,
+            duration_seconds=dur_seconds,
+            start_time=start_ts,
+            end_time=end_ts,
+            remaining_time=dur_seconds,
+            exam_status="in_progress",
+            version=1,
         )
+        db.add(exam)
+        try:
+            db.flush()
 
-    db.commit()
-    db.refresh(exam)
-    return serialize_exam_for_student(db, exam)
+            for order_idx, q in enumerate(selected_questions):
+                db.add(
+                    ExamQuestion(
+                        exam_id=exam.id,
+                        question_id=q.id,
+                        question_order=order_idx,
+                        is_visited=(order_idx == 0),
+                        is_answered=False,
+                        is_marked_for_review=False,
+                        evaluation_status="pending",
+                    )
+                )
+
+            db.commit()
+            db.refresh(exam)
+            return serialize_exam_for_student(db, exam)
+        except IntegrityError as exc:
+            db.rollback()
+            err_msg = str(exc).lower()
+            if attempt == 0 and ("check" in err_msg or "exams" in err_msg) and ensure_postgres_mode_constraints(
+                db.get_bind(), force=True
+            ):
+                continue
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Database constraint prevented starting this exam mode. Please run supabase/migrations/003_allow_interactive_and_all_mcq_modes.sql.",
+            ) from exc
 
 
 def _finalize_exam_submission(db: Session, exam: Exam, forced_status: str = "submitted") -> ExamResult:

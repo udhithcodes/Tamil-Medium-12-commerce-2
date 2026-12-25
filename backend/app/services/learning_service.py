@@ -7,8 +7,10 @@ from collections import Counter
 from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy import delete, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.database.schema_sync import ensure_postgres_mode_constraints
 from app.models.entities import Chapter, LearningAttempt, LearningSession, Question, utcnow
 from app.schemas.dto import LearningPointCheck
 
@@ -56,6 +58,8 @@ def _tamil_clusters(word: str) -> list[str]:
 def _mask_tamil_word(word: str) -> str:
     cl = _tamil_clusters(word)
     n = len(cl)
+    if n == 0:
+        return ""
     if n <= 2:
         return cl[0] + "___"
     if n <= 4:
@@ -703,46 +707,7 @@ def start_learning_session(
 
     eligible_id_set = {q.id for q in questions}
     expected_flow = "batch_5"
-
-    # Reuse unfinished session only if the student has already answered at least one
-    # question in it, and chapters/types/mode/shuffle_mode/flow all match.
-    if not restart and mode in ("standard", "interactive_2m"):
-        existing_q = select(LearningSession).where(
-            LearningSession.user_id == user_id,
-            LearningSession.session_status == "in_progress",
-            LearningSession.mode == mode,
-        ).order_by(LearningSession.updated_at.desc())
-        for sess in db.scalars(existing_q).all():
-            if (
-                sorted(sess.chapter_ids or []) == sorted(target_chapter_ids)
-                and sorted(sess.question_types or []) == sorted(effective_types)
-            ):
-                order_ids = list(sess.question_order or [])
-                sess_state = sess.batch_state or {}
-                sess_flow = sess_state.get("flow", "batch_5")
-                sess_shuffle = sess_state.get("shuffle_mode", "original")
-                if (
-                    (sess.total_attempts or 0) > 0
-                    and set(order_ids) == eligible_id_set
-                    and sess_flow == expected_flow
-                    and sess_shuffle == shuffle_mode
-                ):
-                    return serialize_session_state(db, sess)
-                sess.session_status = "abandoned"
-
-    # Mark previous matching in-progress session as abandoned on explicit restart
-    if restart:
-        prev_q = select(LearningSession).where(
-            LearningSession.user_id == user_id,
-            LearningSession.session_status == "in_progress",
-        )
-        for sess in db.scalars(prev_q).all():
-            if (
-                sess.mode == mode
-                and sorted(sess.chapter_ids or []) == sorted(target_chapter_ids)
-                and sorted(sess.question_types or []) == sorted(effective_types)
-            ):
-                sess.session_status = "abandoned"
+    ensure_postgres_mode_constraints(db.get_bind())
 
     # Apply requested ordering: Original textbook order OR randomized question order
     if shuffle_mode in ("mix_questions", "mix_both"):
@@ -789,28 +754,81 @@ def start_learning_session(
             "in_retry_phase": False,
         }
 
-    session = LearningSession(
-        user_id=user_id,
-        chapter_id=single_chapter_id,
-        chapter_ids=target_chapter_ids,
-        question_types=effective_types,
-        mode=mode,
-        question_order=q_order,
-        current_question_id=q_order[0] if expected_flow == "mcq_rounds" else batch_1[0],
-        current_batch=1,
-        retry_queue=[],
-        completed_questions=[],
-        first_attempt_correct=[],
-        required_retry_questions=[],
-        batch_state=initial_batch_state,
-        total_attempts=0,
-        version=1,
-        session_status="in_progress",
-    )
-    db.add(session)
-    db.commit()
-    db.refresh(session)
-    return serialize_session_state(db, session)
+    for attempt in range(2):
+        # Reuse unfinished session only if the student has already answered at least one
+        # question in it, and chapters/types/mode/shuffle_mode/flow all match.
+        if not restart and mode in ("standard", "interactive_2m"):
+            existing_q = select(LearningSession).where(
+                LearningSession.user_id == user_id,
+                LearningSession.session_status == "in_progress",
+                LearningSession.mode == mode,
+            ).order_by(LearningSession.updated_at.desc())
+            for sess in db.scalars(existing_q).all():
+                if (
+                    sorted(sess.chapter_ids or []) == sorted(target_chapter_ids)
+                    and sorted(sess.question_types or []) == sorted(effective_types)
+                ):
+                    order_ids = list(sess.question_order or [])
+                    sess_state = sess.batch_state or {}
+                    sess_flow = sess_state.get("flow", "batch_5")
+                    sess_shuffle = sess_state.get("shuffle_mode", "original")
+                    if (
+                        (sess.total_attempts or 0) > 0
+                        and set(order_ids) == eligible_id_set
+                        and sess_flow == expected_flow
+                        and sess_shuffle == shuffle_mode
+                    ):
+                        return serialize_session_state(db, sess)
+                    sess.session_status = "abandoned"
+
+        # Mark previous matching in-progress session as abandoned on explicit restart
+        if restart:
+            prev_q = select(LearningSession).where(
+                LearningSession.user_id == user_id,
+                LearningSession.session_status == "in_progress",
+            )
+            for sess in db.scalars(prev_q).all():
+                if (
+                    sess.mode == mode
+                    and sorted(sess.chapter_ids or []) == sorted(target_chapter_ids)
+                    and sorted(sess.question_types or []) == sorted(effective_types)
+                ):
+                    sess.session_status = "abandoned"
+
+        session = LearningSession(
+            user_id=user_id,
+            chapter_id=single_chapter_id,
+            chapter_ids=target_chapter_ids,
+            question_types=effective_types,
+            mode=mode,
+            question_order=q_order,
+            current_question_id=q_order[0] if expected_flow == "mcq_rounds" else batch_1[0],
+            current_batch=1,
+            retry_queue=[],
+            completed_questions=[],
+            first_attempt_correct=[],
+            required_retry_questions=[],
+            batch_state=initial_batch_state,
+            total_attempts=0,
+            version=1,
+            session_status="in_progress",
+        )
+        db.add(session)
+        try:
+            db.commit()
+            db.refresh(session)
+            return serialize_session_state(db, session)
+        except IntegrityError as exc:
+            db.rollback()
+            err_msg = str(exc).lower()
+            if attempt == 0 and ("check" in err_msg or "learning_sessions" in err_msg) and ensure_postgres_mode_constraints(
+                db.get_bind(), force=True
+            ):
+                continue
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Database constraint prevented starting this learning mode. Please run supabase/migrations/003_allow_interactive_and_all_mcq_modes.sql.",
+            ) from exc
 
 
 def _parse_point_check_payload(selected_answer: str | None, is_correct: bool | None) -> dict[str, Any]:

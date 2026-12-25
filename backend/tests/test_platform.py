@@ -1162,3 +1162,148 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
     cd = combined.json()
     assert cd["total_questions"] == 195
     assert set(cd["question_types"]) == {"very_short", "short"}
+
+
+def test_interactive_2m_setup_payload_and_postgres_constraint_sync():
+    from sqlalchemy.exc import IntegrityError
+    from app.database import schema_sync
+    from app.services.learning_service import start_learning_session
+
+    # 1. Exact payload sent by LearningSetupPage when clicking Interactive 2-Marks (111 questions)
+    res = client.post(
+        "/api/learning/start",
+        headers=STUDENT_B,
+        json={
+            "chapter_id": None,
+            "chapter_ids": [],
+            "question_types": ["very_short"],
+            "mode": "interactive_2m",
+            "shuffle_mode": "original",
+            "restart": False,
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["mode"] == "interactive_2m"
+    assert data["question_types"] == ["very_short"]
+    assert data["total_questions"] == 111
+    assert data["current_question"] is not None
+
+    # 2. Verify schema_sync upgrades stale PostgreSQL mode/exam_mode CHECK constraints and caches
+    executed_sql: list[str] = []
+
+    class _FakeTx:
+        def execute(self, stmt):
+            executed_sql.append(str(stmt))
+
+    class _FakeConnCtx:
+        def __init__(self, is_tx: bool):
+            self.is_tx = is_tx
+
+        def __enter__(self):
+            if self.is_tx:
+                return _FakeTx()
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, _stmt):
+            class _Rows:
+                def all(self_inner):
+                    return [
+                        (
+                            "learning_sessions",
+                            "learning_sessions_mode_check",
+                            "CHECK ((mode = ANY (ARRAY['standard'::text, 'incorrect_only'::text])))",
+                        ),
+                        (
+                            "exams",
+                            "exams_exam_mode_check",
+                            "CHECK ((exam_mode = ANY (ARRAY['100_q'::text, '150_q'::text, 'full_syllabus'::text, 'chapter_wise'::text, 'custom'::text])))",
+                        ),
+                    ]
+
+            return _Rows()
+
+    class _FakeUrl:
+        def render_as_string(self, hide_password: bool = True) -> str:
+            return "postgresql+psycopg://postgres:***@localhost:5432/postgres"
+
+    class _FakeDialect:
+        name = "postgresql"
+
+    class _FakePgEngine:
+        dialect = _FakeDialect()
+        url = _FakeUrl()
+
+        def connect(self):
+            return _FakeConnCtx(is_tx=False)
+
+        def begin(self):
+            return _FakeConnCtx(is_tx=True)
+
+    # Note: schema_sync only resolves isinstance(bind, Engine) or getattr(bind, "engine", None)
+    class _FakePgConnWrapper:
+        engine = _FakePgEngine()
+
+    schema_sync._SYNCED_BINDS.clear()
+    try:
+        ok = schema_sync.ensure_postgres_mode_constraints(_FakePgConnWrapper())
+        assert ok is True
+        joined = "\n".join(executed_sql)
+        assert "SET LOCAL lock_timeout" in joined
+        assert "learning_sessions_mode_check" in joined
+        assert "exams_exam_mode_check" in joined
+
+        # Cached on second call -> no extra DDL
+        executed_sql.clear()
+        assert schema_sync.ensure_postgres_mode_constraints(_FakePgConnWrapper()) is True
+        assert executed_sql == []
+    finally:
+        schema_sync._SYNCED_BINDS.clear()
+
+    # 3. Verify check-constraint IntegrityError triggers force sync retry inside start_learning_session
+    called_force: list[bool] = []
+    orig_sync = schema_sync.ensure_postgres_mode_constraints
+    orig_learning_sync = __import__("app.services.learning_service", fromlist=["ensure_postgres_mode_constraints"])
+
+    def _patched_sync(bind, *, force: bool = False):
+        if force:
+            called_force.append(True)
+        return orig_sync(bind, force=force)
+
+    with SessionLocal() as db:
+        orig_commit = db.commit
+        commit_calls = {"n": 0}
+
+        def _flaky_commit():
+            commit_calls["n"] += 1
+            if commit_calls["n"] == 1:
+                raise IntegrityError(
+                    "INSERT",
+                    {},
+                    Exception('new row violates check constraint "learning_sessions_mode_check"'),
+                )
+            return orig_commit()
+
+        orig_attr = orig_learning_sync.ensure_postgres_mode_constraints
+        orig_learning_sync.ensure_postgres_mode_constraints = _patched_sync
+        db.commit = _flaky_commit
+        try:
+            recovered = start_learning_session(
+                db=db,
+                user_id=STUDENT_B["X-Dev-User-Id"],
+                chapter_id=None,
+                chapter_ids=[],
+                question_types=["very_short"],
+                mode="interactive_2m",
+                shuffle_mode="original",
+                restart=True,
+            )
+            assert recovered["mode"] == "interactive_2m"
+            assert commit_calls["n"] == 2
+            assert called_force == [True]
+        finally:
+            orig_learning_sync.ensure_postgres_mode_constraints = orig_attr
+
