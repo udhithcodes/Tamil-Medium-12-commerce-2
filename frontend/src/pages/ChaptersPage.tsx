@@ -124,9 +124,8 @@ export const ChaptersPage: React.FC = () => {
           return (
             <div
               key={ch.id}
-              className={`bg-white rounded-2xl border-2 p-5 transition-all flex flex-col justify-between ${
-                isSelected ? 'border-navy-600 shadow-md' : 'border-slate-200 hover:border-navy-300'
-              }`}
+              className={`bg-white rounded-2xl border-2 p-5 transition-all flex flex-col justify-between ${isSelected ? 'border-navy-600 shadow-md' : 'border-slate-200 hover:border-navy-300'
+                }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2 mb-3">
@@ -181,9 +180,8 @@ export const ChaptersPage: React.FC = () => {
                   </div>
                   <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${
-                        ch.progress_percent >= 100 ? 'bg-emerald-500' : 'bg-navy-600'
-                      }`}
+                      className={`h-full rounded-full ${ch.progress_percent >= 100 ? 'bg-emerald-500' : 'bg-navy-600'
+                        }`}
                       style={{ width: `${Math.min(100, ch.progress_percent)}%` }}
                     />
                   </div>

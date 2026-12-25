@@ -130,9 +130,8 @@ export const AdminExtractionPage: React.FC = () => {
                   <span className="text-slate-500">PDF Page {q.source_page}</span>
                 </div>
                 <span
-                  className={`px-2 py-0.5 rounded-full font-semibold ${
-                    q.is_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
-                  }`}
+                  className={`px-2 py-0.5 rounded-full font-semibold ${q.is_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+                    }`}
                 >
                   {q.is_verified ? 'Verified' : 'Unverified'}
                 </span>
