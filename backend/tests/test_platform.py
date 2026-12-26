@@ -809,12 +809,16 @@ def test_interactive_2m_w3schools_section_and_retry_flow():
     assert len(sess["batch_question_ids"]) == 5
 
     # Inspect specs across all 111 very_short questions
+    from app.models.entities import Chapter
+
     with SessionLocal() as db:
+        ch_map = {c.id: c for c in db.query(Chapter).all()}
         all_2m = db.query(Question).filter(Question.question_type == "very_short", Question.is_published.is_(True)).all()
         assert len(all_2m) == 111
         specs = {}
         template_counts = {"list": 0, "sentence": 0, "fallback": 0}
         for q in all_2m:
+            ch_obj = ch_map.get(q.chapter_id)
             spec = _build_interactive_2m_spec(db, q)
             specs[q.id] = spec
             if spec is None:
@@ -827,7 +831,7 @@ def test_interactive_2m_w3schools_section_and_retry_flow():
                 # Serializer must never leak expected_answers to the student
                 pub = serialize_learning_question(
                     q,
-                    None,
+                    ch_obj,
                     session_id=sess["id"],
                     shuffle_mode="original",
                     learning_mode="interactive_2m",
@@ -838,8 +842,12 @@ def test_interactive_2m_w3schools_section_and_retry_flow():
                 assert len(pub["interactive_2m"]["options"]) == len(spec["raw_options"])
                 assert "expected_answers" not in pub["interactive_2m"]
                 assert pub["reading_answer_text"] == q.answer_text
-                std_pub = serialize_learning_question(q, None, learning_mode="standard")
+                assert pub["easy_answer_text"] and len(pub["easy_answer_text"].strip()) >= 10
+                assert "0ரை" not in pub["easy_answer_text"]
+                assert "/மே" not in pub["easy_answer_text"]
+                std_pub = serialize_learning_question(q, ch_obj, learning_mode="standard")
                 assert std_pub["reading_answer_text"] is None
+                assert std_pub["easy_answer_text"] is None
                 hints = pub["interactive_2m"].get("hints")
                 assert hints and hints["summary"] and len(hints["clues"]) == len(spec["expected_answers"])
 
@@ -850,6 +858,7 @@ def test_interactive_2m_w3schools_section_and_retry_flow():
     # Walk through Batch 1 of 2-mark questions: answer Q1, Q3, Q5 correctly and Q2, Q4 wrongly
     q_ids = sess["batch_question_ids"]
     curr = sess
+    assert sess["current_question"]["easy_answer_text"]
     for idx, qid in enumerate(q_ids):
         cq = curr["current_question"]
         assert cq["id"] == qid
@@ -1081,7 +1090,10 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
     assert sess["total_questions"] == 84
 
     # Validate specs across all 84 3-mark questions (no raw table pipes / tree drawing leakage)
+    from app.models.entities import Chapter
+
     with SessionLocal() as db:
+        ch_map = {c.id: c for c in db.query(Chapter).all()}
         all_3m = (
             db.query(Question)
             .filter(Question.question_type == "short", Question.is_published.is_(True))
@@ -1091,6 +1103,7 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
         specs = {}
         kinds = {"list": 0, "sentence": 0, "fallback": 0}
         for q in all_3m:
+            ch_obj = ch_map.get(q.chapter_id)
             spec = _build_interactive_2m_spec(db, q)
             specs[q.id] = spec
             if spec is None:
@@ -1105,7 +1118,7 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
                         assert "├──" not in seg["content"]
                 pub = serialize_learning_question(
                     q,
-                    None,
+                    ch_obj,
                     session_id=sess["id"],
                     shuffle_mode="original",
                     learning_mode="interactive_2m",
@@ -1114,6 +1127,7 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
                 assert pub["interactive_2m"] is not None
                 assert "expected_answers" not in pub["interactive_2m"]
                 assert pub["reading_answer_text"] == q.answer_text
+                assert pub["easy_answer_text"] and len(pub["easy_answer_text"].strip()) >= 10
 
         assert kinds["list"] >= 10
         assert kinds["sentence"] >= 30
@@ -1122,6 +1136,7 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
     # Walk Batch 1 of Interactive 3-Marks: miss Q2, answer others right, then pass Q2 retry to unlock Batch 2
     q_ids = sess["batch_question_ids"]
     curr = sess
+    assert sess["current_question"]["easy_answer_text"]
     for idx, qid in enumerate(q_ids):
         cq = curr["current_question"]
         assert cq["id"] == qid

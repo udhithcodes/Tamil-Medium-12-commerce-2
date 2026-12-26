@@ -10,6 +10,7 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.data.easy_notes_2m_3m import get_easy_note_for_question
 from app.database.schema_sync import ensure_postgres_mode_constraints
 from app.models.entities import Chapter, LearningAttempt, LearningSession, Question, utcnow
 from app.schemas.dto import LearningMatchPair, LearningPointCheck
@@ -604,6 +605,15 @@ def serialize_learning_question(
         "answer_points": (
             split_answer_into_points(q.answer_text, q.question_type)
             if q.question_type in ("very_short", "short") and learning_mode != "interactive_2m"
+            else None
+        ),
+        "easy_answer_text": (
+            get_easy_note_for_question(
+                ch.chapter_number if ch else None,
+                q.question_type,
+                q.question_number,
+            )
+            if learning_mode == "interactive_2m"
             else None
         ),
         "reading_answer_text": q.answer_text if learning_mode == "interactive_2m" else None,

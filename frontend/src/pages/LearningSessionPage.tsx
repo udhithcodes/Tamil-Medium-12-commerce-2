@@ -682,6 +682,9 @@ export const LearningSessionPage: React.FC = () => {
   const interactiveSpec = currentQ.interactive_2m || null;
   const isInteractive2M = Boolean(interactiveSpec && interactiveSpec.blank_count > 0);
   const isInteractiveReadingMode = session.mode === 'interactive_2m';
+  const easyReadingAnswerText = isInteractiveReadingMode
+    ? currentQ.easy_answer_text || ''
+    : '';
   const readingAnswerText = isInteractiveReadingMode
     ? currentQ.reading_answer_text || revealedAnswerText || ''
     : '';
@@ -989,9 +992,29 @@ export const LearningSessionPage: React.FC = () => {
               </span>
             </div>
 
+            {easyReadingAnswerText.trim() && (
+              <div className="rounded-xl border border-amber-300/80 bg-amber-50/75 p-4 sm:p-5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-amber-950 uppercase tracking-wide flex items-center gap-1.5">
+                    <Lightbulb className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    Easy Understanding Answer • எளிய விளக்கம்
+                  </div>
+                  <span className="text-[11px] font-medium text-amber-900">
+                    For easy understanding
+                  </span>
+                </div>
+                <RichAnswerText text={easyReadingAnswerText} className="text-sm sm:text-base" />
+              </div>
+            )}
+
             <div className="rounded-xl border border-sand-border bg-cream p-4 sm:p-5 space-y-2">
-              <div className="text-xs font-bold text-espresso-secondary uppercase tracking-wide">
-                Complete Answer
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-espresso-secondary uppercase tracking-wide">
+                  Complete Answer
+                </div>
+                <span className="text-[11px] font-medium text-espresso-secondary">
+                  Official textbook answer (used for fill-in-the-blanks)
+                </span>
               </div>
               <RichAnswerText text={readingAnswerText} className="text-sm sm:text-base" />
             </div>
