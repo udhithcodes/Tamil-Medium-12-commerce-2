@@ -181,6 +181,83 @@ def _normalize_interactive_answer_lines(raw_ans: str, question_type: str) -> tup
     return cleaned, list_eligible
 
 
+def _mask_tokens_sequence(text: str, *, exclude_cores: set[str] | None = None, max_words: int = 3) -> str:
+    """Extracts key Tamil terms from text and masks them cleanly with ___ without exposing full phrases."""
+    all_cores: list[str] = []
+    content_cores: list[str] = []
+    for tok in text.split():
+        _, core, _ = _strip_edge_punct(tok)
+        if not core or len(core) < 2 or core.isdigit() or any(c in core for c in ("•", "|", "├", "└", "─", "→")):
+            continue
+        all_cores.append(core)
+        if core not in _TAMIL_STOPWORDS and not (exclude_cores and core in exclude_cores):
+            content_cores.append(core)
+
+    chosen = content_cores if len(content_cores) >= 2 else [c for c in all_cores if c not in _TAMIL_STOPWORDS] or all_cores
+    if not chosen:
+        return ""
+
+    if len(chosen) == 1:
+        return _mask_tamil_word(chosen[0])
+
+    # Spread picks across start / middle / end of long sentences while keeping <= max_words
+    if len(chosen) > max_words:
+        if max_words == 3:
+            picks = [chosen[0], chosen[len(chosen) // 2], chosen[-1]]
+        else:
+            picks = chosen[:max_words]
+    else:
+        picks = chosen
+    return " ... ".join(_mask_tamil_word(word) for word in picks)
+
+
+def _build_match_following_hint(q: Question, ch: Chapter | None) -> dict[str, Any]:
+    """Builds a topic, answer-structure, and partially masked Tamil keyword hint for Match cards."""
+    ch_label = f"அத்தியாயம் {ch.chapter_number} – {ch.tamil_title}" if ch else "பாடப் பகுதி"
+    page_note = f" • பக்கம் {q.source_page}" if q.source_page else ""
+    raw_ans = (q.answer_text or "").strip()
+
+    raw_lines = [l.strip() for l in raw_ans.splitlines() if l.strip()]
+    is_table = any(l.startswith("|") and l.endswith("|") for l in raw_lines)
+    is_tree = "[அமைப்புப்" in raw_ans or "├──" in raw_ans or "└──" in raw_ans
+    lines, _ = _normalize_interactive_answer_lines(raw_ans, q.question_type)
+
+    if is_table:
+        format_label = "அட்டவணை வேறுபாடு"
+    elif is_tree:
+        format_label = "அமைப்பு வரைபடம்"
+    elif len(lines) >= 2:
+        format_label = f"{len(lines)} முக்கியப் புள்ளிகள்"
+    else:
+        format_label = "விளக்க விடை"
+
+    summary = f"{ch_label}{page_note} • {format_label}"
+    q_cores = {_strip_edge_punct(tok)[1] for tok in (q.question_text or "").split() if _strip_edge_punct(tok)[1]}
+
+    clues: list[str] = []
+    if q.explanation and q.explanation.strip():
+        clues.append(q.explanation.strip())
+
+    if len(lines) >= 2:
+        for idx, line in enumerate(lines[:3], start=1):
+            masked = _mask_tokens_sequence(line, exclude_cores=q_cores if is_table else None, max_words=3)
+            if masked:
+                clues.append(f"புள்ளி {idx}: {masked}")
+    elif lines:
+        masked = _mask_tokens_sequence(lines[0], exclude_cores=q_cores, max_words=3)
+        if masked:
+            clues.append(f"குறிப்பு: {masked}")
+    elif raw_ans:
+        masked = _mask_tokens_sequence(raw_ans, exclude_cores=q_cores, max_words=3)
+        if masked:
+            clues.append(f"குறிப்பு: {masked}")
+
+    if not clues:
+        clues.append(f"அத்தியாயம் {ch.chapter_number if ch else ''} பாடக் கருத்தை நினைவுகூரவும்".strip())
+
+    return {"summary": summary, "clues": clues}
+
+
 def _get_distractor_pools(db: Session, question_type: str = "very_short") -> tuple[list[str], list[str]]:
     """Collects verified real Tamil list items & keywords for authentic distractors."""
     rows = db.scalars(
@@ -675,6 +752,7 @@ def _serialize_pending_batch_match(db: Session, raw: dict[str, Any] | None) -> d
             "question_text": q.question_text,
             "is_matched": q.id in matched_qids,
             "matched_answer_key": matched_pairs.get(q.id),
+            "hint": _build_match_following_hint(q, ch),
         })
 
     answers_payload = []

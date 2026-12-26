@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  Lightbulb,
   Loader2,
   RefreshCw,
   Shuffle,
@@ -45,6 +46,7 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
   const [currentVersion, setCurrentVersion] = useState<number>(sessionVersion);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [selectedAnswerKey, setSelectedAnswerKey] = useState<string | null>(null);
+  const [openHintQid, setOpenHintQid] = useState<string | null>(null);
   const [checking, setChecking] = useState<boolean>(false);
   const [pairFeedback, setPairFeedback] = useState<{
     type: 'correct' | 'wrong';
@@ -63,6 +65,7 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
     setCurrentVersion(sessionVersion);
     setSelectedQuestionId(null);
     setSelectedAnswerKey(null);
+    setOpenHintQid(null);
     setPairFeedback(null);
     setWrongFlashPair(null);
     setRetryTransition(null);
@@ -132,6 +135,9 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
       setSelectedAnswerKey(null);
 
       if (res.is_correct) {
+        if (openHintQid === questionId) {
+          setOpenHintQid(null);
+        }
         if (res.retry_round_started) {
           setPairFeedback(null);
           setRetryTransition(res);
@@ -195,6 +201,7 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
     setWrongFlashPair(null);
     setSelectedQuestionId(null);
     setSelectedAnswerKey(null);
+    setOpenHintQid(null);
     if (nextPending) {
       setLiveMatch(nextPending);
     }
@@ -448,23 +455,33 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
               const isSelected = selectedQuestionId === q.question_id;
               const isFlashingWrong = wrongFlashPair?.questionId === q.question_id;
               const hadWrongEarlier = wrongQidsSet.has(q.question_id);
+              const isHintOpen = !isMatched && openHintQid === q.question_id;
               const matchedAns = q.matched_answer_key
                 ? answerByKey.get(q.matched_answer_key)
                 : undefined;
 
               return (
-                <button
+                <div
                   key={q.question_id}
-                  type="button"
-                  disabled={isMatched || checking}
-                  onClick={() => handleQuestionTap(q.question_id)}
-                  className={`w-full min-h-[52px] text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all space-y-2 ${isMatched
+                  role="button"
+                  tabIndex={isMatched || checking ? -1 : 0}
+                  aria-disabled={isMatched || checking}
+                  onClick={() => {
+                    if (!isMatched && !checking) handleQuestionTap(q.question_id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (!isMatched && !checking && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      handleQuestionTap(q.question_id);
+                    }
+                  }}
+                  className={`w-full min-h-[52px] text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all space-y-2.5 ${isMatched
                     ? 'border-emerald-300 bg-emerald-50/75 opacity-65 cursor-default'
                     : isFlashingWrong
-                      ? 'border-red-500 bg-red-50 ring-2 ring-red-200'
+                      ? 'border-red-500 bg-red-50 ring-2 ring-red-200 cursor-pointer'
                       : isSelected
-                        ? 'border-espresso bg-sand-selected ring-2 ring-champagne/60 shadow-sm'
-                        : 'border-sand-border bg-ivory hover:border-champagne active:bg-sand-selected'
+                        ? 'border-espresso bg-sand-selected ring-2 ring-champagne/60 shadow-sm cursor-pointer'
+                        : 'border-sand-border bg-ivory hover:border-champagne active:bg-sand-selected cursor-pointer'
                     }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -509,7 +526,46 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
                   >
                     {q.question_text}
                   </p>
-                </button>
+
+                  {!isMatched && q.hint && (
+                    <div
+                      className="pt-0.5 space-y-2"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenHintQid((prev) => (prev === q.question_id ? null : q.question_id))
+                        }
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${isHintOpen
+                          ? 'bg-amber-100 border-amber-400 text-amber-950'
+                          : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900'
+                          }`}
+                      >
+                        <Lightbulb className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        {isHintOpen ? 'Hide Hint' : 'Show Hint'}
+                      </button>
+
+                      {isHintOpen && (
+                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1.5">
+                          <p className="text-xs text-amber-950 font-semibold break-words">
+                            {q.hint.summary}
+                          </p>
+                          {q.hint.clues.length > 0 && (
+                            <ul className="space-y-1 text-xs text-amber-900 list-disc pl-4">
+                              {q.hint.clues.map((clue, ci) => (
+                                <li key={ci} className="break-words">
+                                  {clue}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>

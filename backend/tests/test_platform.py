@@ -1494,6 +1494,37 @@ def test_match_following_2m_and_3m_standalone_mode():
     assert len(q_ids) == 5
     for sa in pm["shuffled_answers"]:
         assert "source_question_id" not in sa
+    for mq in pm["questions"]:
+        assert mq.get("hint") is not None
+        assert mq["hint"]["summary"]
+        assert len(mq["hint"]["clues"]) >= 1
+        joined_clues = " ".join(mq["hint"]["clues"])
+        assert "___" in joined_clues
+        assert not any(c in joined_clues for c in ("|", "├", "└", "│"))
+
+    # Verify all 195 published 2M + 3M questions generate clean masked Match hints
+    from app.models.entities import Chapter
+    from app.services.learning_service import _build_match_following_hint
+
+    with SessionLocal() as db:
+        ch_map = {c.id: c for c in db.query(Chapter).all()}
+        all_match_qs = (
+            db.query(Question)
+            .filter(
+                Question.question_type.in_(["very_short", "short"]),
+                Question.is_published.is_(True),
+                Question.is_verified.is_(True),
+            )
+            .all()
+        )
+        assert len(all_match_qs) == 195
+        for q_item in all_match_qs:
+            hint_obj = _build_match_following_hint(q_item, ch_map.get(q_item.chapter_id))
+            assert hint_obj["summary"]
+            assert len(hint_obj["clues"]) >= 1
+            joined_hint = " ".join(hint_obj["clues"])
+            assert "___" in joined_hint
+            assert not any(c in joined_hint for c in ("|", "├", "└", "│"))
 
     with SessionLocal() as db:
         ans_by_qid = {
@@ -1554,6 +1585,8 @@ def test_match_following_2m_and_3m_standalone_mode():
     r2_pm = resumed["pending_batch_match"]
     assert r2_pm["round_number"] == 2
     assert [q["question_id"] for q in r2_pm["questions"]] == [q_ids[0]]
+    assert r2_pm["questions"][0].get("hint") is not None
+    assert "___" in " ".join(r2_pm["questions"][0]["hint"]["clues"])
     assert len(r2_pm["shuffled_answers"]) >= 2
 
     prog = client.get("/api/profile/progress", headers=STUDENT_A).json()

@@ -184,6 +184,11 @@ export interface LearningRoundSummary {
   session_completed: boolean;
 }
 
+export interface LearningMatchQuestionHint {
+  summary: string;
+  clues: string[];
+}
+
 export interface LearningMatchQuestionItem {
   question_id: string;
   order_in_batch: number;
@@ -194,6 +199,7 @@ export interface LearningMatchQuestionItem {
   question_text: string;
   is_matched?: boolean;
   matched_answer_key?: string | null;
+  hint?: LearningMatchQuestionHint | null;
 }
 
 export interface LearningMatchAnswerItem {
