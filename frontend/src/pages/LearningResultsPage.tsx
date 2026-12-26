@@ -147,7 +147,7 @@ export const LearningResultsPage: React.FC = () => {
             type="button"
             disabled={retrying || restarting}
             onClick={practiceIncorrect}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-60"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-60"
           >
             {retrying ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
             Practice Incorrect Questions Again ({data.questions_requiring_retries})
@@ -157,20 +157,20 @@ export const LearningResultsPage: React.FC = () => {
           type="button"
           disabled={retrying || restarting}
           onClick={restartSamePractice}
-          className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold btn-primary disabled:opacity-60"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold btn-primary disabled:opacity-60"
         >
           {restarting ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
           Restart Same Practice
         </button>
         <Link
           to="/learning/setup"
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-champagne bg-sand-selected hover:bg-champagne text-espresso text-sm font-semibold"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-champagne bg-sand-selected hover:bg-champagne text-espresso text-sm font-semibold"
         >
           <BookOpen className="w-4 h-4" /> Choose Another Chapter
         </Link>
         <Link
           to="/dashboard"
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-sand-border bg-white hover:bg-ivory text-espresso text-sm font-semibold"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-sand-border bg-white hover:bg-ivory text-espresso text-sm font-semibold"
         >
           Return to Dashboard
         </Link>

@@ -208,7 +208,7 @@ export const QuestionsPage: React.FC = () => {
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 min-w-0 shrink-0">
           <select
             value={chapterId}
             onChange={(e) => {
@@ -217,7 +217,7 @@ export const QuestionsPage: React.FC = () => {
               setRevealedIds({});
             }}
             aria-label="Filter by chapter"
-            className="px-3.5 py-2.5 rounded-xl border border-sand-border bg-ivory text-sm text-espresso font-medium focus:outline-none focus:border-espresso sm:max-w-[260px]"
+            className="w-full min-w-0 max-w-full px-3.5 py-2.5 rounded-xl border border-sand-border bg-ivory text-sm text-espresso font-medium focus:outline-none focus:border-espresso sm:w-[260px]"
           >
             <option value="">All Chapters (1–28)</option>
             {chapters.map((ch) => (
@@ -322,9 +322,9 @@ export const QuestionsPage: React.FC = () => {
                 </div>
 
                 {isRevealed && (
-                  <div className="space-y-3 pt-1">
+                  <div className="space-y-3 pt-1 min-w-0">
                     {q.easy_answer_text && (
-                      <div className="rounded-xl border border-amber-300/80 bg-amber-50/75 p-4 space-y-2">
+                      <div className="rounded-xl border border-amber-300/80 bg-amber-50/75 p-4 space-y-2 min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="text-xs font-bold text-amber-950 uppercase tracking-wide flex items-center gap-1.5">
                             <Lightbulb className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -334,16 +334,16 @@ export const QuestionsPage: React.FC = () => {
                             For easy understanding
                           </span>
                         </div>
-                        <RichAnswerText text={q.easy_answer_text} className="text-sm sm:text-base" />
+                        <RichAnswerText text={q.easy_answer_text} className="text-sm sm:text-base break-words" />
                       </div>
                     )}
 
                     {q.answer_text && (
-                      <div className="rounded-xl border border-sand-border bg-ivory p-4 space-y-2">
+                      <div className="rounded-xl border border-sand-border bg-ivory p-4 space-y-2 min-w-0">
                         <div className="text-xs font-bold text-espresso-secondary uppercase tracking-wide">
                           Official Textbook Answer
                         </div>
-                        <RichAnswerText text={q.answer_text} className="text-sm sm:text-base" />
+                        <RichAnswerText text={q.answer_text} className="text-sm sm:text-base break-words" />
                       </div>
                     )}
                   </div>
