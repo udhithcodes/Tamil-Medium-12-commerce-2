@@ -635,9 +635,13 @@ export const LearningSessionPage: React.FC = () => {
     return (
       <div className="space-y-5">
         <LearningMatchActivity
+          key={`${session.id}-${session.pending_batch_match.batch_number}`}
           sessionId={session.id}
           chapterTitle={session.chapter_title}
           sessionVersion={session.version}
+          totalBatches={session.total_batches}
+          totalQuestions={session.total_questions}
+          completedCount={session.completed_count}
           pendingMatch={session.pending_batch_match}
           onAdvanceSession={(nextSess, completed) => {
             resetQuestionInputs();
@@ -963,11 +967,10 @@ export const LearningSessionPage: React.FC = () => {
                 </span>
               </div>
               <span
-                className={`px-3 py-1 rounded-full text-xs font-bold tabular-nums border ${
-                  allThreeRead
-                    ? 'bg-emerald-100 border-emerald-300 text-emerald-800'
-                    : 'bg-sand-selected border-champagne/60 text-espresso'
-                }`}
+                className={`px-3 py-1 rounded-full text-xs font-bold tabular-nums border ${allThreeRead
+                  ? 'bg-emerald-100 border-emerald-300 text-emerald-800'
+                  : 'bg-sand-selected border-champagne/60 text-espresso'
+                  }`}
               >
                 {readCount} / 3 Completed
               </span>
@@ -990,11 +993,10 @@ export const LearningSessionPage: React.FC = () => {
                   return (
                     <label
                       key={label}
-                      className={`flex items-center gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition-all select-none ${
-                        checked
-                          ? 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
-                          : 'border-sand-border bg-cream hover:border-champagne text-espresso'
-                      }`}
+                      className={`flex items-center gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition-all select-none ${checked
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
+                        : 'border-sand-border bg-cream hover:border-champagne text-espresso'
+                        }`}
                     >
                       <input
                         type="checkbox"
@@ -1096,14 +1098,14 @@ export const LearningSessionPage: React.FC = () => {
                         onClick={() => handleBlankClick(bIdx)}
                         aria-label={`Blank ${bIdx + 1}${placed ? `: ${placed.text} (click to remove)` : ' (empty)'}`}
                         className={`flex-1 min-h-[44px] px-4 py-2 rounded-xl border-2 text-left text-sm sm:text-base font-semibold transition-all flex items-center justify-between gap-2 ${feedback
-                            ? slotCorrect
-                              ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                              : 'border-red-400 bg-red-50 text-red-950'
-                            : placed
-                              ? 'border-espresso bg-sand-selected text-espresso shadow-sm hover:border-red-400'
-                              : isTarget || selectedChip
-                                ? 'border-amber-500 border-dashed bg-amber-50/70 text-amber-800 animate-pulse'
-                                : 'border-champagne border-dashed bg-ivory text-taupe hover:border-espresso'
+                          ? slotCorrect
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                            : 'border-red-400 bg-red-50 text-red-950'
+                          : placed
+                            ? 'border-espresso bg-sand-selected text-espresso shadow-sm hover:border-red-400'
+                            : isTarget || selectedChip
+                              ? 'border-amber-500 border-dashed bg-amber-50/70 text-amber-800 animate-pulse'
+                              : 'border-champagne border-dashed bg-ivory text-taupe hover:border-espresso'
                           }`}
                       >
                         <span className="break-words min-w-0">
@@ -1144,14 +1146,14 @@ export const LearningSessionPage: React.FC = () => {
                         onClick={() => handleBlankClick(bIdx)}
                         aria-label={`Blank ${bIdx + 1}${placed ? `: ${placed.text} (click to remove)` : ' (empty)'}`}
                         className={`inline-flex items-center gap-1.5 align-middle min-w-[110px] max-w-full px-3 py-1 my-0.5 mx-1 rounded-lg border-2 text-sm sm:text-base font-bold transition-all ${feedback
-                            ? slotCorrect
-                              ? 'border-emerald-500 bg-emerald-100 text-emerald-950'
-                              : 'border-red-400 bg-red-100 text-red-950'
-                            : placed
-                              ? 'border-espresso bg-sand-selected text-espresso shadow-sm hover:border-red-400'
-                              : isTarget || selectedChip
-                                ? 'border-amber-500 border-dashed bg-amber-50 text-amber-800'
-                                : 'border-champagne border-dashed bg-ivory text-taupe hover:border-espresso'
+                          ? slotCorrect
+                            ? 'border-emerald-500 bg-emerald-100 text-emerald-950'
+                            : 'border-red-400 bg-red-100 text-red-950'
+                          : placed
+                            ? 'border-espresso bg-sand-selected text-espresso shadow-sm hover:border-red-400'
+                            : isTarget || selectedChip
+                              ? 'border-amber-500 border-dashed bg-amber-50 text-amber-800'
+                              : 'border-champagne border-dashed bg-ivory text-taupe hover:border-espresso'
                           }`}
                       >
                         <span className="break-words">

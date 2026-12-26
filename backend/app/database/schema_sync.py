@@ -40,7 +40,7 @@ _UPGRADE_LEARNING_MODE_SQL = text(
               AND tbl.relname = 'learning_sessions'
               AND col.attname = 'mode'
               AND c.contype = 'c'
-              AND pg_get_constraintdef(c.oid) NOT LIKE '%interactive_2m%'
+              AND pg_get_constraintdef(c.oid) NOT LIKE '%match_following%'
         ) LOOP
             EXECUTE format('ALTER TABLE public.learning_sessions DROP CONSTRAINT IF EXISTS %I', r.conname);
         END LOOP;
@@ -55,11 +55,11 @@ _UPGRADE_LEARNING_MODE_SQL = text(
               AND tbl.relname = 'learning_sessions'
               AND col.attname = 'mode'
               AND c.contype = 'c'
-              AND pg_get_constraintdef(c.oid) LIKE '%interactive_2m%'
+              AND pg_get_constraintdef(c.oid) LIKE '%match_following%'
         ) THEN
             ALTER TABLE public.learning_sessions
                 ADD CONSTRAINT learning_sessions_mode_check
-                CHECK (mode IN ('standard', 'incorrect_only', 'interactive_2m', 'interactive'));
+                CHECK (mode IN ('standard', 'incorrect_only', 'interactive_2m', 'interactive', 'match_following'));
         END IF;
     EXCEPTION
         WHEN duplicate_object THEN NULL;
@@ -149,7 +149,7 @@ def ensure_postgres_mode_constraints(bind: Engine | Connection | Any, *, force: 
                     cname == "learning_sessions_mode_check"
                     or ("incorrect_only" in cdef and "mode" in cdef)
                 ):
-                    if "interactive_2m" not in cdef:
+                    if "match_following" not in cdef:
                         needs_learning_fix = True
                 elif table_name == "exams" and (
                     cname == "exams_exam_mode_check"

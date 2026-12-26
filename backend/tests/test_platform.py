@@ -932,119 +932,20 @@ def test_interactive_2m_w3schools_section_and_retry_flow():
         assert fb["is_correct"] is True
         curr = fb["session"]
 
-    assert fb["batch_unlocked_next"] is False
-    assert curr["current_batch"] == 1
+    assert fb["batch_unlocked_next"] is True
+    assert fb["batch_completed"] == 1
+    assert curr["current_batch"] == 2
     assert curr["in_retry_phase"] is False
     assert curr["retry_queue"] == []
     assert curr["completed_count"] == 5
+    assert curr["pending_batch_match"] is None
+    assert curr["current_question_id"] is not None
+    assert curr["current_question_id"] not in q_ids
 
-    # Mandatory Match the Correct Answer activity must block Batch 2 until solved
-    pm = curr["pending_batch_match"]
-    assert pm is not None
-    assert pm["batch_number"] == 1
-    assert pm["total_pairs"] == 5
-    assert [q["question_id"] for q in pm["questions"]] == q_ids
-    for sa in pm["shuffled_answers"]:
-        assert "source_question_id" not in sa
-
-    # Cannot skip matching by answering a question directly
-    skip_try = client.post(
-        "/api/learning/answer",
-        headers=STUDENT_A,
-        json={"session_id": curr["id"], "question_id": q_ids[0], "interactive_answers": []},
-    )
-    assert skip_try.status_code == 400
-
-    # Refresh / resume preserves pending_batch_match
-    resumed_match = client.get(f"/api/learning/resume?session_id={curr['id']}", headers=STUDENT_A).json()
-    assert resumed_match["pending_batch_match"]["batch_number"] == 1
-
-    # Look up true answer_text per question from DB to build wrong & correct matches
-    with SessionLocal() as db:
-        ans_by_qid = {
-            q.id: (q.answer_text or "").strip()
-            for q in db.query(Question).filter(Question.id.in_(q_ids)).all()
-        }
-    key_by_ans_text = {sa["answer_text"].strip(): sa["answer_key"] for sa in pm["shuffled_answers"]}
-    correct_pairs = [
-        {"question_id": qid, "answer_key": key_by_ans_text[ans_by_qid[qid]]}
-        for qid in q_ids
-    ]
-
-    # 1. Wrong pair tap (Q1 paired with Q2's answer) -> must NOT strike out, counts as incorrect attempt
-    wrong_key = key_by_ans_text[ans_by_qid[q_ids[1]]]
-    bad_tap = client.post(
-        "/api/learning/match/attempt",
-        headers=STUDENT_A,
-        json={"session_id": curr["id"], "batch_number": 1, "question_id": q_ids[0], "answer_key": wrong_key},
-    )
-    assert bad_tap.status_code == 200
-    bad_data = bad_tap.json()
-    assert bad_data["is_correct"] is False
-    assert bad_data["wrong_attempts_count"] == 1
-    assert bad_data["batch_unlocked_next"] is False
-    assert q_ids[0] not in bad_data["session"]["pending_batch_match"]["matched_qids"]
-    assert wrong_key not in bad_data["session"]["pending_batch_match"]["matched_answer_keys"]
-    assert bad_data["session"]["pending_batch_match"]["wrong_qids"] == [q_ids[0]]
-
-    # 2. Match all 5 pairs correctly one by one -> each strikes out immediately
-    # Since Q1 had an incorrect attempt earlier, completing all 5 starts Match Retry Round 2 with ONLY [Q1]
-    tap_curr = bad_data["session"]
-    last_tap = bad_data
-    for idx, qid in enumerate(q_ids):
-        ans_key = key_by_ans_text[ans_by_qid[qid]]
-        tap_res = client.post(
-            "/api/learning/match/attempt",
-            headers=STUDENT_A,
-            json={"session_id": curr["id"], "batch_number": 1, "question_id": qid, "answer_key": ans_key},
-        )
-        assert tap_res.status_code == 200
-        last_tap = tap_res.json()
-        assert last_tap["is_correct"] is True
-        tap_curr = last_tap["session"]
-        if idx < len(q_ids) - 1:
-            assert qid in tap_curr["pending_batch_match"]["matched_qids"]
-            assert ans_key in tap_curr["pending_batch_match"]["matched_answer_keys"]
-            # Cannot reuse an already struck-out question
-            reuse_err = client.post(
-                "/api/learning/match/attempt",
-                headers=STUDENT_A,
-                json={"session_id": curr["id"], "batch_number": 1, "question_id": qid, "answer_key": ans_key},
-            )
-            assert reuse_err.status_code == 400
-
-    assert last_tap["round_completed"] is True
-    assert last_tap["round_has_errors"] is True
-    assert last_tap["retry_round_started"] is True
-    assert last_tap["retry_question_count"] == 1
-    assert last_tap["batch_unlocked_next"] is False
-    assert tap_curr["current_batch"] == 1
-
-    # Round 2 contains ONLY Q1 alongside shuffled decoy answers from Batch 1
-    r2_pm = tap_curr["pending_batch_match"]
-    assert r2_pm is not None
-    assert r2_pm["round_number"] == 2
-    assert [q["question_id"] for q in r2_pm["questions"]] == [q_ids[0]]
-    assert len(r2_pm["shuffled_answers"]) >= 2
-
-    r2_keys = {sa["answer_text"].strip(): sa["answer_key"] for sa in r2_pm["shuffled_answers"]}
-    r2_ok = client.post(
-        "/api/learning/match/attempt",
-        headers=STUDENT_A,
-        json={
-            "session_id": curr["id"],
-            "batch_number": 1,
-            "question_id": q_ids[0],
-            "answer_key": r2_keys[ans_by_qid[q_ids[0]]],
-        },
-    ).json()
-    assert r2_ok["is_correct"] is True
-    assert r2_ok["round_completed"] is True
-    assert r2_ok["round_has_errors"] is False
-    assert r2_ok["batch_unlocked_next"] is True
-    assert r2_ok["session"]["current_batch"] == 2
-    assert r2_ok["session"]["pending_batch_match"] is None
-    assert r2_ok["session"]["current_question_id"] is not None
+    # Refresh / resume preserves unlocked Batch 2 cleanly with no pending match
+    resumed_b2 = client.get(f"/api/learning/resume?session_id={curr['id']}", headers=STUDENT_A).json()
+    assert resumed_b2["current_batch"] == 2
+    assert resumed_b2["pending_batch_match"] is None
 
 
 def test_delete_and_clear_all_unfinished_learning_sessions():
@@ -1260,29 +1161,11 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
         }
     )
     retry_fb = client.post("/api/learning/answer", headers=STUDENT_A, json=retry_payload).json()
-    assert retry_fb["batch_unlocked_next"] is False
-    assert retry_fb["session"]["current_batch"] == 1
-    pm_3m = retry_fb["session"]["pending_batch_match"]
-    assert pm_3m is not None
-    assert pm_3m["batch_number"] == 1
-
-    with SessionLocal() as db:
-        ans_3m = {
-            q.id: (q.answer_text or "").strip()
-            for q in db.query(Question).filter(Question.id.in_(q_ids)).all()
-        }
-    key_3m = {sa["answer_text"].strip(): sa["answer_key"] for sa in pm_3m["shuffled_answers"]}
-    match_3m = None
-    for qid in q_ids:
-        match_3m = client.post(
-            "/api/learning/match/attempt",
-            headers=STUDENT_A,
-            json={"session_id": curr["id"], "batch_number": 1, "question_id": qid, "answer_key": key_3m[ans_3m[qid]]},
-        ).json()
-        assert match_3m["is_correct"] is True
-    assert match_3m["round_completed"] is True
-    assert match_3m["batch_unlocked_next"] is True
-    assert match_3m["session"]["current_batch"] == 2
+    assert retry_fb["is_correct"] is True
+    assert retry_fb["batch_unlocked_next"] is True
+    assert retry_fb["session"]["current_batch"] == 2
+    assert retry_fb["session"]["pending_batch_match"] is None
+    assert retry_fb["session"]["current_question_id"] is not None
 
     # 2. Combined Interactive 2-Marks + 3-Marks -> all 195 questions (111 + 84)
     combined = client.post(
@@ -1298,7 +1181,7 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
     cd = combined.json()
     assert cd["total_questions"] == 195
 
-    # 3. Single-chapter first-attempt pass + partial final batch (<5) match completion -> completes session
+    # 3. Single-chapter first-attempt pass + partial final batch (<5) unlocks directly without Match
     chapters = client.get("/api/chapters", headers=STUDENT_B).json()["chapters"]
     ch1 = next(c for c in chapters if c["breakdown"]["very_short"] > 0)
     sc = client.post(
@@ -1317,45 +1200,22 @@ def test_interactive_3m_and_combined_2m_3m_category_flow():
         ch_specs = {qid: _build_interactive_2m_spec(db, q) for qid, q in ch_qs.items()}
 
     sc_curr = sc
-    seen_matches = 0
     while sc_curr["session_status"] != "completed":
-        if sc_curr.get("pending_batch_match"):
-            pm_cur = sc_curr["pending_batch_match"]
-            b_qids = [q["question_id"] for q in pm_cur["questions"]]
-            km = {sa["answer_text"].strip(): sa["answer_key"] for sa in pm_cur["shuffled_answers"]}
-            last_m = None
-            for qid in b_qids:
-                last_m = client.post(
-                    "/api/learning/match/attempt",
-                    headers=STUDENT_B,
-                    json={
-                        "session_id": sc_curr["id"],
-                        "batch_number": pm_cur["batch_number"],
-                        "question_id": qid,
-                        "answer_key": km[(ch_qs[qid].answer_text or "").strip()],
-                    },
-                ).json()
-                assert last_m["is_correct"] is True
-            assert last_m["round_completed"] is True
-            seen_matches += 1
-            sc_curr = last_m["session"]
-        else:
-            qid = sc_curr["current_question_id"]
-            assert qid is not None
-            fb_loop = client.post(
-                "/api/learning/answer",
-                headers=STUDENT_B,
-                json={
-                    "session_id": sc_curr["id"],
-                    "question_id": qid,
-                    "interactive_answers": list(ch_specs[qid]["expected_answers"]),
-                },
-            ).json()
-            assert fb_loop["is_correct"] is True
-            sc_curr = fb_loop["session"]
+        assert sc_curr.get("pending_batch_match") is None
+        qid = sc_curr["current_question_id"]
+        assert qid is not None
+        fb_loop = client.post(
+            "/api/learning/answer",
+            headers=STUDENT_B,
+            json={
+                "session_id": sc_curr["id"],
+                "question_id": qid,
+                "interactive_answers": list(ch_specs[qid]["expected_answers"]),
+            },
+        ).json()
+        assert fb_loop["is_correct"] is True
+        sc_curr = fb_loop["session"]
 
-    expected_batches = (total_ch_q + 4) // 5
-    assert seen_matches == expected_batches
     assert sc_curr["session_status"] == "completed"
     assert sc_curr["completed_count"] == total_ch_q
     assert set(cd["question_types"]) == {"very_short", "short"}
@@ -1451,6 +1311,7 @@ def test_interactive_2m_setup_payload_and_postgres_constraint_sync():
         joined = "\n".join(executed_sql)
         assert "SET LOCAL lock_timeout" in joined
         assert "learning_sessions_mode_check" in joined
+        assert "match_following" in joined
         assert "exams_exam_mode_check" in joined
 
         # Cached on second call -> no extra DDL
@@ -1595,5 +1456,200 @@ def test_admin_student_analytics_and_detail_endpoints():
 
     # Unknown or non-student ID returns 404
     assert client.get("/api/admin/students/00000000-0000-0000-0000-000000000000", headers=ADMIN).status_code == 404
+
+
+def test_match_following_2m_and_3m_standalone_mode():
+    # Clear unfinished sessions for clean verification
+    client.delete("/api/learning/sessions", headers=STUDENT_A)
+
+    # 1. Start Match the Following (2-Marks) -> all 111 2-mark questions, directly in Batch 1 Match
+    s2 = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={
+            "chapter_id": None,
+            "chapter_ids": [],
+            "question_types": ["very_short"],
+            "mode": "match_following",
+            "shuffle_mode": "original",
+            "restart": True,
+        },
+    )
+    assert s2.status_code == 200
+    curr = s2.json()
+    assert curr["mode"] == "match_following"
+    assert curr["question_types"] == ["very_short"]
+    assert curr["total_questions"] == 111
+    assert curr["total_batches"] == 23
+    assert curr["current_batch"] == 1
+    assert curr["current_question_id"] is None
+    assert curr["current_question"] is None
+
+    pm = curr["pending_batch_match"]
+    assert pm is not None
+    assert pm["batch_number"] == 1
+    assert pm["round_number"] == 1
+    assert pm["total_pairs"] == 5
+    q_ids = [q["question_id"] for q in pm["questions"]]
+    assert len(q_ids) == 5
+    for sa in pm["shuffled_answers"]:
+        assert "source_question_id" not in sa
+
+    with SessionLocal() as db:
+        ans_by_qid = {
+            q.id: (q.answer_text or "").strip()
+            for q in db.query(Question).filter(Question.id.in_(q_ids)).all()
+        }
+    key_by_ans_text = {sa["answer_text"].strip(): sa["answer_key"] for sa in pm["shuffled_answers"]}
+
+    # 2. Wrong tap on Q1 with Q2's answer -> must NOT strike out, counts as incorrect attempt + missed retry
+    wrong_key = key_by_ans_text[ans_by_qid[q_ids[1]]]
+    bad_tap = client.post(
+        "/api/learning/match/attempt",
+        headers=STUDENT_A,
+        json={"session_id": curr["id"], "batch_number": 1, "question_id": q_ids[0], "answer_key": wrong_key},
+    )
+    assert bad_tap.status_code == 200
+    bad_data = bad_tap.json()
+    assert bad_data["is_correct"] is False
+    assert bad_data["wrong_attempts_count"] == 1
+    assert bad_data["total_match_attempts"] == 1
+    assert bad_data["session"]["total_attempts"] == 1
+    assert bad_data["session"]["pending_batch_match"]["wrong_qids"] == [q_ids[0]]
+    assert q_ids[0] not in bad_data["session"]["pending_batch_match"]["matched_qids"]
+    assert wrong_key not in bad_data["session"]["pending_batch_match"]["matched_answer_keys"]
+
+    # 3. Match all 5 pairs correctly one by one -> each strikes out immediately
+    # Because Q1 had a wrong tap earlier, completing all 5 starts missed-only Round 2 with [Q1]
+    last_tap = bad_data
+    for idx, qid in enumerate(q_ids):
+        ans_key = key_by_ans_text[ans_by_qid[qid]]
+        tap_res = client.post(
+            "/api/learning/match/attempt",
+            headers=STUDENT_A,
+            json={"session_id": curr["id"], "batch_number": 1, "question_id": qid, "answer_key": ans_key},
+        )
+        assert tap_res.status_code == 200
+        last_tap = tap_res.json()
+        assert last_tap["is_correct"] is True
+        if idx < len(q_ids) - 1:
+            assert qid in last_tap["session"]["pending_batch_match"]["matched_qids"]
+            reuse_err = client.post(
+                "/api/learning/match/attempt",
+                headers=STUDENT_A,
+                json={"session_id": curr["id"], "batch_number": 1, "question_id": qid, "answer_key": ans_key},
+            )
+            assert reuse_err.status_code == 400
+
+    assert last_tap["round_completed"] is True
+    assert last_tap["round_has_errors"] is True
+    assert last_tap["retry_round_started"] is True
+    assert last_tap["retry_question_count"] == 1
+    assert last_tap["batch_unlocked_next"] is False
+    assert last_tap["session"]["current_batch"] == 1
+
+    # 4. Refresh / resume preserves Round 2 and Dashboard summary reports match_following
+    resumed = client.get(f"/api/learning/resume?session_id={curr['id']}", headers=STUDENT_A).json()
+    assert resumed["mode"] == "match_following"
+    r2_pm = resumed["pending_batch_match"]
+    assert r2_pm["round_number"] == 2
+    assert [q["question_id"] for q in r2_pm["questions"]] == [q_ids[0]]
+    assert len(r2_pm["shuffled_answers"]) >= 2
+
+    prog = client.get("/api/profile/progress", headers=STUDENT_A).json()
+    assert prog["active_learning_summary"]["mode"] == "match_following"
+
+    # 5. Match Q1 cleanly in Round 2 -> unlocks Batch 2 directly with pending_batch_match (no Fill-in-Blanks)
+    r2_keys = {sa["answer_text"].strip(): sa["answer_key"] for sa in r2_pm["shuffled_answers"]}
+    r2_ok = client.post(
+        "/api/learning/match/attempt",
+        headers=STUDENT_A,
+        json={
+            "session_id": curr["id"],
+            "batch_number": 1,
+            "question_id": q_ids[0],
+            "answer_key": r2_keys[ans_by_qid[q_ids[0]]],
+        },
+    ).json()
+    assert r2_ok["is_correct"] is True
+    assert r2_ok["round_completed"] is True
+    assert r2_ok["round_has_errors"] is False
+    assert r2_ok["batch_unlocked_next"] is True
+    b2_sess = r2_ok["session"]
+    assert b2_sess["current_batch"] == 2
+    assert b2_sess["current_question_id"] is None
+    assert b2_sess["completed_count"] == 5
+    assert b2_sess["first_attempt_correct_count"] == 4
+    assert b2_sess["required_retry_count"] == 1
+    assert b2_sess["retry_queue"] == []
+    assert b2_sess["pending_batch_match"] is not None
+    assert b2_sess["pending_batch_match"]["batch_number"] == 2
+
+    # 6. Start Match the Following (3-Marks) -> 84 questions & Combined 2M+3M -> 195 questions
+    s3 = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={"question_types": ["short"], "mode": "match_following", "restart": True},
+    )
+    assert s3.status_code == 200
+    assert s3.json()["total_questions"] == 84
+
+    s_both = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={"question_types": ["very_short", "short"], "mode": "match_following", "restart": True},
+    )
+    assert s_both.status_code == 200
+    assert s_both.json()["total_questions"] == 195
+
+    # 7. Complete a full single-chapter Match the Following session across partial final batch -> results 100%
+    chapters = client.get("/api/chapters", headers=STUDENT_B).json()["chapters"]
+    ch1 = next(c for c in chapters if c["breakdown"]["short"] > 0)
+    sc = client.post(
+        "/api/learning/start",
+        headers=STUDENT_B,
+        json={"chapter_ids": [ch1["id"]], "question_types": ["short"], "mode": "match_following", "restart": True},
+    ).json()
+    total_ch_q = sc["total_questions"]
+    with SessionLocal() as db:
+        ch_qs = {
+            q.id: (q.answer_text or "").strip()
+            for q in db.query(Question)
+            .filter(Question.chapter_id == ch1["id"], Question.question_type == "short")
+            .all()
+        }
+
+    sc_curr = sc
+    seen_match_batches = 0
+    while sc_curr["session_status"] != "completed":
+        pm_cur = sc_curr["pending_batch_match"]
+        assert pm_cur is not None
+        assert sc_curr["current_question_id"] is None
+        km = {sa["answer_text"].strip(): sa["answer_key"] for sa in pm_cur["shuffled_answers"]}
+        last_m = None
+        for q in pm_cur["questions"]:
+            qid = q["question_id"]
+            last_m = client.post(
+                "/api/learning/match/attempt",
+                headers=STUDENT_B,
+                json={
+                    "session_id": sc_curr["id"],
+                    "batch_number": pm_cur["batch_number"],
+                    "question_id": qid,
+                    "answer_key": km[ch_qs[qid]],
+                },
+            ).json()
+            assert last_m["is_correct"] is True
+        assert last_m["round_completed"] is True
+        seen_match_batches += 1
+        sc_curr = last_m["session"]
+
+    assert seen_match_batches == (total_ch_q + 4) // 5
+    assert sc_curr["completed_count"] == total_ch_q
+    res_resp = client.get(f"/api/learning/sessions/{sc['id']}/result", headers=STUDENT_B)
+    assert res_resp.status_code == 200
+    res_data = res_resp.json()
+    assert res_data["completed_questions"] == total_ch_q
+    assert res_data["accuracy_percentage"] == 100.0
 
 

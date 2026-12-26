@@ -39,7 +39,7 @@ export function clearLearningSessionDrafts(sessionIds: string[]): void {
 export interface LearningSessionSummaryLike {
   chapter_title: string;
   question_types?: QuestionType[];
-  mode: 'standard' | 'incorrect_only' | 'interactive_2m';
+  mode: 'standard' | 'incorrect_only' | 'interactive_2m' | 'match_following';
   shuffle_mode?: ShuffleMode;
   learning_flow?: 'batch_5' | 'mcq_rounds';
   total_questions: number;
@@ -60,11 +60,18 @@ export function getInteractiveBadgeLabel(questionTypes?: QuestionType[]): string
   return 'Interactive 2-Marks';
 }
 
+export function getMatchBadgeLabel(questionTypes?: QuestionType[]): string {
+  const has2M = questionTypes?.includes('very_short');
+  const has3M = questionTypes?.includes('short');
+  if (has2M && has3M) return 'Match 2M & 3M';
+  if (has3M) return 'Match 3-Marks';
+  return 'Match 2-Marks';
+}
+
 export function formatLearningProgressText(s: LearningSessionSummaryLike): string {
   if (s.learning_flow === 'mcq_rounds') {
-    return `Round ${s.round_number || s.current_batch} (${s.round_answered_count ?? 0}/${
-      s.round_total_questions ?? s.total_questions
-    }) • Mastered: ${s.completed_count}/${s.total_questions} (${s.progress_percent}%)`;
+    return `Round ${s.round_number || s.current_batch} (${s.round_answered_count ?? 0}/${s.round_total_questions ?? s.total_questions
+      }) • Mastered: ${s.completed_count}/${s.total_questions} (${s.progress_percent}%)`;
   }
   return `Batch ${s.current_batch}/${s.total_batches} • Completed: ${s.completed_count}/${s.total_questions} (${s.progress_percent}%)`;
 }
@@ -72,6 +79,7 @@ export function formatLearningProgressText(s: LearningSessionSummaryLike): strin
 export function formatLearningConfirmDetails(s: LearningSessionSummaryLike): string {
   const tags: string[] = [s.chapter_title];
   if (s.mode === 'interactive_2m') tags.push(getInteractiveBadgeLabel(s.question_types));
+  if (s.mode === 'match_following') tags.push(getMatchBadgeLabel(s.question_types));
   if (s.shuffle_mode && s.shuffle_mode !== 'original') {
     tags.push(SHUFFLE_MODE_LABELS[s.shuffle_mode]?.title || s.shuffle_mode);
   }

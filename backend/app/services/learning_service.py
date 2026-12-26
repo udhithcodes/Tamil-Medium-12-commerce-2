@@ -727,7 +727,7 @@ def serialize_session_state(db: Session, session: LearningSession) -> dict[str, 
     completed_in_batch = [qid for qid in batch_ids if qid in (session.completed_questions or [])]
     pending_match = (
         _serialize_pending_batch_match(db, batch_state.get("pending_batch_match"))
-        if session.mode == "interactive_2m"
+        if session.mode in ("interactive_2m", "match_following")
         else None
     )
 
@@ -787,7 +787,7 @@ def start_learning_session(
     if mode == "interactive":
         mode = "interactive_2m"
 
-    if mode == "interactive_2m":
+    if mode in ("interactive_2m", "match_following"):
         default_all = {"mcq", "very_short", "short", "long"}
         if not question_types or set(question_types) == default_all:
             effective_types = ["very_short"]
@@ -796,7 +796,7 @@ def start_learning_session(
             if not effective_types:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Interactive practice supports 2-mark and 3-mark questions only.",
+                    detail="Interactive and Match practice support 2-mark and 3-mark questions only.",
                 )
     else:
         effective_types = question_types
@@ -888,6 +888,15 @@ def start_learning_session(
             "round_wrong_ids": [],
             "pending_round_summary": None,
         }
+    elif mode == "match_following":
+        initial_batch_state = {
+            "flow": "batch_5",
+            "shuffle_mode": shuffle_mode,
+            "remaining_initial": [],
+            "in_retry_phase": False,
+            "completed_match_batches": [],
+            "pending_batch_match": _create_pending_batch_match(1, batch_1),
+        }
     else:
         initial_batch_state = {
             "flow": "batch_5",
@@ -899,7 +908,7 @@ def start_learning_session(
     for attempt in range(2):
         # Reuse unfinished session only if the student has already answered at least one
         # question in it, and chapters/types/mode/shuffle_mode/flow all match.
-        if not restart and mode in ("standard", "interactive_2m"):
+        if not restart and mode in ("standard", "interactive_2m", "match_following"):
             existing_q = select(LearningSession).where(
                 LearningSession.user_id == user_id,
                 LearningSession.session_status == "in_progress",
@@ -944,7 +953,11 @@ def start_learning_session(
             question_types=effective_types,
             mode=mode,
             question_order=q_order,
-            current_question_id=q_order[0] if expected_flow == "mcq_rounds" else batch_1[0],
+            current_question_id=(
+                None
+                if mode == "match_following"
+                else (q_order[0] if expected_flow == "mcq_rounds" else batch_1[0])
+            ),
             current_batch=1,
             retry_queue=[],
             completed_questions=[],
@@ -969,7 +982,7 @@ def start_learning_session(
                 continue
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Database constraint prevented starting this learning mode. Please run supabase/migrations/003_allow_interactive_and_all_mcq_modes.sql.",
+                detail="Database constraint prevented starting this learning mode. Please run supabase/migrations/004_allow_match_modes.sql.",
             ) from exc
 
 
@@ -1522,13 +1535,6 @@ def submit_learning_answer(
             # Completed a full retry pass and questions still remain -> emit updated summary & reset pass
             should_emit_batch_summary = True
             retry_pass_remaining = list(retry_queue)
-    elif session.mode == "interactive_2m":
-        # Interactive section: Require mandatory batch Match the Correct Answer activity before unlocking next batch
-        batch_completed_number = batch_number_before
-        retry_pass_remaining = []
-        in_retry_phase = False
-        next_question_id = None
-        pending_batch_match_raw = _create_pending_batch_match(batch_number_before, batch_ids)
     else:
         # ALL questions in current batch have been answered correctly at least once!
         batch_completed_number = batch_number_before
@@ -1685,10 +1691,52 @@ def submit_learning_match_attempt(
     retry_question_count = 0
     batch_unlocked_next = False
 
+    completed = list(session.completed_questions or [])
+    retry_queue = list(session.retry_queue or [])
+    first_correct = list(session.first_attempt_correct or [])
+    required_retry = list(session.required_retry_questions or [])
+
+    if session.mode == "match_following":
+        prev_q_attempts = db.scalars(
+            select(LearningAttempt.id).where(
+                LearningAttempt.session_id == session.id,
+                LearningAttempt.question_id == question_id,
+            )
+        ).all()
+        attempt_number = len(prev_q_attempts) + 1
+        src_q_obj = q_map.get(src_qid)
+        db.add(
+            LearningAttempt(
+                user_id=user_id,
+                session_id=session.id,
+                question_id=question_id,
+                selected_answer=json.dumps(
+                    {
+                        "mode": "match_following",
+                        "batch": batch_number,
+                        "round": current_round,
+                        "answer_key": answer_key,
+                        "matched_answer_text": src_q_obj.answer_text if src_q_obj else None,
+                    },
+                    ensure_ascii=False,
+                ),
+                is_correct=is_correct,
+                attempt_number=attempt_number,
+            )
+        )
+        session.total_attempts = (session.total_attempts or 0) + 1
+
     if not is_correct:
         wrong_attempts_count += 1
         if question_id not in wrong_qids:
             wrong_qids.append(question_id)
+        if session.mode == "match_following":
+            if question_id not in required_retry:
+                required_retry.append(question_id)
+            if question_id not in retry_queue:
+                retry_queue.append(question_id)
+            session.required_retry_questions = required_retry
+            session.retry_queue = retry_queue
         pending["wrong_qids"] = wrong_qids
         pending["wrong_attempts_count"] = wrong_attempts_count
         pending["total_match_attempts"] = total_attempts
@@ -1706,6 +1754,17 @@ def submit_learning_match_attempt(
         pending["matched_pairs"] = matched_pairs
         pending["wrong_attempts_count"] = wrong_attempts_count
         pending["total_match_attempts"] = total_attempts
+
+        if session.mode == "match_following":
+            if question_id not in wrong_qids:
+                if question_id not in completed:
+                    completed.append(question_id)
+                retry_queue = [qid for qid in retry_queue if qid != question_id]
+                if attempt_number == 1 and question_id not in required_retry and question_id not in first_correct:
+                    first_correct.append(question_id)
+            session.completed_questions = completed
+            session.retry_queue = retry_queue
+            session.first_attempt_correct = first_correct
 
         all_done_in_round = len(matched_qids) >= len(q_ids)
         if not all_done_in_round:
@@ -1748,16 +1807,23 @@ def submit_learning_match_attempt(
 
                 next_question_id: str | None = None
                 remaining_initial: list[str] = []
+                next_batch_pending: dict[str, Any] | None = None
                 if next_batch_ids:
                     session.current_batch = next_batch
-                    next_question_id = next_batch_ids[0]
-                    remaining_initial = next_batch_ids[1:]
                     batch_unlocked_next = True
+                    if session.mode == "match_following":
+                        next_batch_pending = _create_pending_batch_match(next_batch, next_batch_ids)
+                    else:
+                        next_question_id = next_batch_ids[0]
+                        remaining_initial = next_batch_ids[1:]
                 else:
                     session.session_status = "completed"
 
+                if session.mode == "match_following":
+                    session.retry_queue = []
+
                 session.current_question_id = next_question_id
-                session.batch_state = {
+                next_batch_state: dict[str, Any] = {
                     "flow": batch_state.get("flow", "batch_5"),
                     "shuffle_mode": batch_state.get("shuffle_mode", "original"),
                     "remaining_initial": remaining_initial,
@@ -1765,6 +1831,9 @@ def submit_learning_match_attempt(
                     "retry_pass_remaining": [],
                     "completed_match_batches": completed_matches,
                 }
+                if next_batch_pending is not None:
+                    next_batch_state["pending_batch_match"] = next_batch_pending
+                session.batch_state = next_batch_state
                 session.version = (session.version or 1) + 1
                 session.updated_at = utcnow()
                 db.commit()

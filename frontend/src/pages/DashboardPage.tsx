@@ -23,6 +23,7 @@ import {
   formatLearningConfirmDetails,
   formatLearningProgressText,
   getInteractiveBadgeLabel,
+  getMatchBadgeLabel,
   SHUFFLE_MODE_LABELS,
 } from '../utils/format';
 
@@ -144,9 +145,12 @@ export const DashboardPage: React.FC = () => {
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-espresso flex flex-wrap items-center gap-2">
                   <span>Unfinished Learning Session</span>
-                  {data.active_learning_summary?.mode === 'interactive_2m' && (
+                  {(data.active_learning_summary?.mode === 'interactive_2m' ||
+                    data.active_learning_summary?.mode === 'match_following') && (
                     <span className="px-2 py-0.5 rounded-full bg-sand-selected text-espresso border border-champagne/60 text-[10px] font-bold">
-                      {getInteractiveBadgeLabel(data.active_learning_summary.question_types)}
+                      {data.active_learning_summary.mode === 'match_following'
+                        ? getMatchBadgeLabel(data.active_learning_summary.question_types)
+                        : getInteractiveBadgeLabel(data.active_learning_summary.question_types)}
                     </span>
                   )}
                   {data.active_learning_summary?.shuffle_mode &&

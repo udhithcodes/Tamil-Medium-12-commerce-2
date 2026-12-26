@@ -109,7 +109,7 @@ export interface AdminLearningSessionItem {
   id: string;
   chapter_title: string;
   question_types: QuestionType[];
-  mode: 'standard' | 'incorrect_only' | 'interactive_2m';
+  mode: 'standard' | 'incorrect_only' | 'interactive_2m' | 'match_following';
   shuffle_mode: ShuffleMode;
   learning_flow: 'batch_5' | 'mcq_rounds';
   total_questions: number;

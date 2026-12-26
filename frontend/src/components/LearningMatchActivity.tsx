@@ -24,6 +24,9 @@ interface LearningMatchActivityProps {
   sessionId: string;
   chapterTitle: string;
   sessionVersion: number;
+  totalBatches?: number;
+  totalQuestions?: number;
+  completedCount?: number;
   pendingMatch: LearningPendingBatchMatch;
   onAdvanceSession: (nextSession: LearningSessionState, sessionCompleted: boolean) => void;
 }
@@ -32,6 +35,9 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
   sessionId,
   chapterTitle,
   sessionVersion,
+  totalBatches,
+  totalQuestions,
+  completedCount,
   pendingMatch,
   onAdvanceSession,
 }) => {
@@ -306,8 +312,15 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-espresso text-ivory text-xs font-bold">
                 <Shuffle className="w-3.5 h-3.5 text-champagne" />
-                Batch {liveMatch.batch_number} • Match Round {roundNumber}
+                Batch {liveMatch.batch_number}
+                {totalBatches && totalBatches > 0 ? ` of ${totalBatches}` : ''} • Match Round{' '}
+                {roundNumber}
               </span>
+              {totalQuestions && totalQuestions > 0 && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-ivory border border-sand-border text-espresso text-xs font-semibold tabular-nums">
+                  Overall: {completedCount ?? 0} / {totalQuestions}
+                </span>
+              )}
               {roundNumber > 1 && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-100 text-red-800 text-xs font-bold">
                   <RefreshCw className="w-3 h-3" /> Repeating Missed Pairs
@@ -334,9 +347,8 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
             <div className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-ivory border border-sand-border text-center">
               <div className="text-[11px] text-espresso-secondary">Incorrect</div>
               <div
-                className={`font-display text-base sm:text-lg font-bold tabular-nums ${
-                  wrongAttemptsCount > 0 ? 'text-red-700' : 'text-espresso'
-                }`}
+                className={`font-display text-base sm:text-lg font-bold tabular-nums ${wrongAttemptsCount > 0 ? 'text-red-700' : 'text-espresso'
+                  }`}
               >
                 {wrongAttemptsCount}
               </div>
@@ -393,11 +405,10 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
           </div>
         ) : pairFeedback ? (
           <div
-            className={`rounded-2xl border-2 px-4 py-3 shadow-editorial flex items-start gap-2.5 text-xs sm:text-sm font-semibold ${
-              pairFeedback.type === 'correct'
-                ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
-                : 'border-red-400 bg-red-50 text-red-950'
-            }`}
+            className={`rounded-2xl border-2 px-4 py-3 shadow-editorial flex items-start gap-2.5 text-xs sm:text-sm font-semibold ${pairFeedback.type === 'correct'
+              ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
+              : 'border-red-400 bg-red-50 text-red-950'
+              }`}
           >
             {pairFeedback.type === 'correct' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -447,26 +458,24 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
                   type="button"
                   disabled={isMatched || checking}
                   onClick={() => handleQuestionTap(q.question_id)}
-                  className={`w-full min-h-[52px] text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all space-y-2 ${
-                    isMatched
-                      ? 'border-emerald-300 bg-emerald-50/75 opacity-65 cursor-default'
-                      : isFlashingWrong
-                        ? 'border-red-500 bg-red-50 ring-2 ring-red-200'
-                        : isSelected
-                          ? 'border-espresso bg-sand-selected ring-2 ring-champagne/60 shadow-sm'
-                          : 'border-sand-border bg-ivory hover:border-champagne active:bg-sand-selected'
-                  }`}
+                  className={`w-full min-h-[52px] text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all space-y-2 ${isMatched
+                    ? 'border-emerald-300 bg-emerald-50/75 opacity-65 cursor-default'
+                    : isFlashingWrong
+                      ? 'border-red-500 bg-red-50 ring-2 ring-red-200'
+                      : isSelected
+                        ? 'border-espresso bg-sand-selected ring-2 ring-champagne/60 shadow-sm'
+                        : 'border-sand-border bg-ivory hover:border-champagne active:bg-sand-selected'
+                    }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
                       <span
-                        className={`px-2 py-0.5 rounded-lg font-bold ${
-                          isMatched
-                            ? 'bg-emerald-600 text-white'
-                            : isSelected
-                              ? 'bg-espresso text-ivory'
-                              : 'bg-sand-selected text-espresso'
-                        }`}
+                        className={`px-2 py-0.5 rounded-lg font-bold ${isMatched
+                          ? 'bg-emerald-600 text-white'
+                          : isSelected
+                            ? 'bg-espresso text-ivory'
+                            : 'bg-sand-selected text-espresso'
+                          }`}
                       >
                         Q{q.order_in_batch}
                       </span>
@@ -493,11 +502,10 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
                   </div>
 
                   <p
-                    className={`text-sm sm:text-base font-bold leading-relaxed break-words ${
-                      isMatched
-                        ? 'line-through decoration-2 decoration-emerald-700 text-emerald-950/75'
-                        : 'text-espresso'
-                    }`}
+                    className={`text-sm sm:text-base font-bold leading-relaxed break-words ${isMatched
+                      ? 'line-through decoration-2 decoration-emerald-700 text-emerald-950/75'
+                      : 'text-espresso'
+                      }`}
                   >
                     {q.question_text}
                   </p>
@@ -532,25 +540,23 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
                   type="button"
                   disabled={isMatched || checking}
                   onClick={() => handleAnswerTap(ans.answer_key)}
-                  className={`w-full min-h-[56px] text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all space-y-2 ${
-                    isMatched
-                      ? 'border-emerald-300 bg-emerald-50/75 opacity-65 cursor-default'
-                      : isFlashingWrong
-                        ? 'border-red-500 bg-red-50 ring-2 ring-red-200'
-                        : isSelected
-                          ? 'border-espresso bg-sand-selected ring-2 ring-champagne/60 shadow-sm'
-                          : 'border-sand-border bg-ivory hover:border-champagne active:bg-sand-selected'
-                  }`}
+                  className={`w-full min-h-[56px] text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all space-y-2 ${isMatched
+                    ? 'border-emerald-300 bg-emerald-50/75 opacity-65 cursor-default'
+                    : isFlashingWrong
+                      ? 'border-red-500 bg-red-50 ring-2 ring-red-200'
+                      : isSelected
+                        ? 'border-espresso bg-sand-selected ring-2 ring-champagne/60 shadow-sm'
+                        : 'border-sand-border bg-ivory hover:border-champagne active:bg-sand-selected'
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`px-2.5 py-0.5 rounded-lg text-xs font-bold ${
-                        isMatched
-                          ? 'bg-emerald-600 text-white'
-                          : isSelected
-                            ? 'bg-espresso text-ivory'
-                            : 'bg-sand-selected text-espresso'
-                      }`}
+                      className={`px-2.5 py-0.5 rounded-lg text-xs font-bold ${isMatched
+                        ? 'bg-emerald-600 text-white'
+                        : isSelected
+                          ? 'bg-espresso text-ivory'
+                          : 'bg-sand-selected text-espresso'
+                        }`}
                     >
                       Answer {ans.label}
                     </span>
@@ -573,11 +579,10 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
                   </div>
 
                   <div
-                    className={`min-w-0 break-words ${
-                      isMatched
-                        ? 'line-through [&_*]:line-through [&_*]:decoration-2 [&_*]:decoration-emerald-700 text-emerald-950/75'
-                        : ''
-                    }`}
+                    className={`min-w-0 break-words ${isMatched
+                      ? 'line-through [&_*]:line-through [&_*]:decoration-2 [&_*]:decoration-emerald-700 text-emerald-950/75'
+                      : ''
+                      }`}
                   >
                     <RichAnswerText text={ans.answer_text} className="text-sm break-words" />
                   </div>

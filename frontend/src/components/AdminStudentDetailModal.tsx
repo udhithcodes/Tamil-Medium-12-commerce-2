@@ -24,6 +24,7 @@ import {
   formatLearningProgressText,
   formatTimer,
   getInteractiveBadgeLabel,
+  getMatchBadgeLabel,
 } from '../utils/format';
 
 interface AdminStudentDetailModalProps {
@@ -91,6 +92,9 @@ function getExamStatusBadge(exam: AdminRealExamAttempt): { label: string; cls: s
 function getLearningModeTag(session: AdminLearningSessionItem): string {
   if (session.mode === 'interactive_2m') {
     return getInteractiveBadgeLabel(session.question_types);
+  }
+  if (session.mode === 'match_following') {
+    return getMatchBadgeLabel(session.question_types);
   }
   if (session.mode === 'incorrect_only') return 'Incorrect Only';
   if (session.learning_flow === 'mcq_rounds') return '1M Round Mastery';

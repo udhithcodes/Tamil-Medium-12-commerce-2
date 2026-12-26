@@ -18,6 +18,7 @@ import {
   clearLearningSessionDrafts,
   formatLearningConfirmDetails,
   getInteractiveBadgeLabel,
+  getMatchBadgeLabel,
   QUESTION_TYPE_LABELS,
   SHUFFLE_MODE_LABELS,
 } from '../utils/format';
@@ -33,6 +34,7 @@ export const LearningSetupPage: React.FC = () => {
   const [selectedChapters, setSelectedChapters] = useState<string[]>(initialChapter ? [initialChapter] : []);
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([]);
   const [interactiveTypes, setInteractiveTypes] = useState<Array<'very_short' | 'short'>>([]);
+  const [matchTypes, setMatchTypes] = useState<Array<'very_short' | 'short'>>([]);
   const [shuffleMode, setShuffleMode] = useState<ShuffleMode>('original');
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
@@ -63,6 +65,7 @@ export const LearningSetupPage: React.FC = () => {
 
   const toggleType = (qt: QuestionType) => {
     setInteractiveTypes([]);
+    setMatchTypes([]);
     setSelectedTypes((prev) =>
       prev.includes(qt) ? prev.filter((x) => x !== qt) : [...prev, qt]
     );
@@ -70,13 +73,23 @@ export const LearningSetupPage: React.FC = () => {
 
   const toggleInteractiveType = (qt: 'very_short' | 'short') => {
     setSelectedTypes([]);
+    setMatchTypes([]);
     setInteractiveTypes((prev) =>
+      prev.includes(qt) ? prev.filter((x) => x !== qt) : [...prev, qt]
+    );
+  };
+
+  const toggleMatchType = (qt: 'very_short' | 'short') => {
+    setSelectedTypes([]);
+    setInteractiveTypes([]);
+    setMatchTypes((prev) =>
       prev.includes(qt) ? prev.filter((x) => x !== qt) : [...prev, qt]
     );
   };
 
   const applyQuickFilter = (preset: 'all' | 'mcq' | 'short' | 'long') => {
     setInteractiveTypes([]);
+    setMatchTypes([]);
     if (preset === 'all') setSelectedTypes(['mcq', 'very_short', 'short', 'long']);
     if (preset === 'mcq') setSelectedTypes(['mcq']);
     if (preset === 'short') setSelectedTypes(['very_short', 'short']);
@@ -89,7 +102,8 @@ export const LearningSetupPage: React.FC = () => {
       return;
     }
     const isInteractive = interactiveTypes.length > 0;
-    if (!isInteractive && selectedTypes.length === 0) {
+    const isMatch = matchTypes.length > 0;
+    if (!isInteractive && !isMatch && selectedTypes.length === 0) {
       setError('Please select at least one question category.');
       return;
     }
@@ -101,8 +115,16 @@ export const LearningSetupPage: React.FC = () => {
         body: JSON.stringify({
           chapter_id: null,
           chapter_ids: chapterScope === 'custom' ? selectedChapters : [],
-          question_types: isInteractive ? interactiveTypes : selectedTypes,
-          mode: isInteractive ? 'interactive_2m' : 'standard',
+          question_types: isInteractive
+            ? interactiveTypes
+            : isMatch
+              ? matchTypes
+              : selectedTypes,
+          mode: isInteractive
+            ? 'interactive_2m'
+            : isMatch
+              ? 'match_following'
+              : 'standard',
           shuffle_mode: shuffleMode,
           restart,
         }),
@@ -202,6 +224,11 @@ export const LearningSetupPage: React.FC = () => {
                     {s.mode === 'interactive_2m' && (
                       <span className="px-2 py-0.5 rounded-full bg-sand-selected text-espresso border border-champagne/60 text-[10px] font-bold">
                         {getInteractiveBadgeLabel(s.question_types)}
+                      </span>
+                    )}
+                    {s.mode === 'match_following' && (
+                      <span className="px-2 py-0.5 rounded-full bg-sand-selected text-espresso border border-champagne/60 text-[10px] font-bold">
+                        {getMatchBadgeLabel(s.question_types)}
                       </span>
                     )}
                     {s.shuffle_mode && s.shuffle_mode !== 'original' && (
@@ -427,9 +454,8 @@ export const LearningSetupPage: React.FC = () => {
                         key={qt}
                         type="button"
                         onClick={() => toggleType(qt)}
-                        className={`p-4 rounded-xl border-2 text-left transition-all flex items-center justify-between ${
-                          active ? 'border-espresso bg-sand-selected' : 'border-sand-border bg-ivory hover:border-champagne'
-                        }`}
+                        className={`p-4 rounded-xl border-2 text-left transition-all flex items-center justify-between ${active ? 'border-espresso bg-sand-selected' : 'border-sand-border bg-ivory hover:border-champagne'
+                          }`}
                       >
                         <div>
                           <div className="font-semibold text-sm text-espresso">{info.ta}</div>
@@ -454,13 +480,13 @@ export const LearningSetupPage: React.FC = () => {
                           qt: 'very_short' as const,
                           title: 'Interactive 2-Marks',
                           marksLabel: '2 marks each',
-                          desc: 'Read 3x, fill blanks, fix mistakes & match-to-strike-out per batch.',
+                          desc: 'Read 3x, fill blanks & repeat missed questions until batch 100%.',
                         },
                         {
                           qt: 'short' as const,
                           title: 'Interactive 3-Marks',
                           marksLabel: '3 marks each',
-                          desc: 'Read 3x, fill blanks, fix mistakes & match-to-strike-out per batch.',
+                          desc: 'Read 3x, fill blanks & repeat missed questions until batch 100%.',
                         },
                       ] as const
                     ).map((item) => {
@@ -471,11 +497,10 @@ export const LearningSetupPage: React.FC = () => {
                           key={`interactive_${item.qt}`}
                           type="button"
                           onClick={() => toggleInteractiveType(item.qt)}
-                          className={`p-4 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${
-                            active
-                              ? 'border-espresso bg-sand-selected'
-                              : 'border-champagne/60 bg-ivory hover:border-espresso'
-                          }`}
+                          className={`p-4 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${active
+                            ? 'border-espresso bg-sand-selected'
+                            : 'border-champagne/60 bg-ivory hover:border-espresso'
+                            }`}
                         >
                           <div>
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-champagne text-espresso text-[10px] font-bold mb-1.5">
@@ -491,6 +516,60 @@ export const LearningSetupPage: React.FC = () => {
                         </button>
                       );
                     })}
+                  </div>
+
+                  <div className="pt-3 border-t border-dashed border-taupe/40 space-y-2.5">
+                    <div className="text-xs font-semibold text-espresso-secondary flex items-center gap-1.5">
+                      <Shuffle className="w-3.5 h-3.5 text-espresso" />
+                      Match the Following (5-Pair Strike-Out Batches)
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      {(
+                        [
+                          {
+                            qt: 'very_short' as const,
+                            title: 'Match the Following (2-Marks)',
+                            marksLabel: '2 marks each',
+                            desc: 'Tap question & shuffled answer per batch; missed pairs repeat cleanly.',
+                          },
+                          {
+                            qt: 'short' as const,
+                            title: 'Match the Following (3-Marks)',
+                            marksLabel: '3 marks each',
+                            desc: 'Tap question & shuffled answer per batch; missed pairs repeat cleanly.',
+                          },
+                        ] as const
+                      ).map((item) => {
+                        const active = matchTypes.includes(item.qt);
+                        const qtCount = countForType(item.qt);
+                        return (
+                          <button
+                            key={`match_${item.qt}`}
+                            type="button"
+                            onClick={() => toggleMatchType(item.qt)}
+                            className={`p-4 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${
+                              active
+                                ? 'border-espresso bg-sand-selected'
+                                : 'border-champagne/60 bg-ivory hover:border-espresso'
+                            }`}
+                          >
+                            <div>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-champagne text-espresso text-[10px] font-bold mb-1.5">
+                                <Shuffle className="w-3 h-3" /> MATCH SECTION
+                              </span>
+                              <div className="font-semibold text-sm text-espresso">{item.title}</div>
+                              <div className="text-xs text-espresso-secondary mt-0.5">
+                                {item.marksLabel} • {qtCount} questions
+                              </div>
+                              <div className="text-[11px] text-taupe mt-1">{item.desc}</div>
+                            </div>
+                            {active && (
+                              <CheckCircle2 className="w-5 h-5 text-espresso shrink-0 mt-0.5" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
