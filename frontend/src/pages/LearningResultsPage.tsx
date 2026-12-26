@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Award, CheckCircle2, Loader2, RefreshCw, RotateCcw } from 'lucide-react';
+import { Award, BookOpen, CheckCircle2, Loader2, RefreshCw, RotateCcw } from 'lucide-react';
 import { apiRequest } from '../services/api';
 import type { LearningResultSummary } from '../types';
 
@@ -9,20 +9,61 @@ export const LearningResultsPage: React.FC = () => {
   const navigate = useNavigate();
   const [data, setData] = useState<LearningResultSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!sessionId) return;
+    setLoading(true);
     apiRequest<LearningResultSummary>(`/api/learning/sessions/${sessionId}/result`)
       .then(setData)
+      .catch((err) => setActionError((err as Error).message || 'Unable to load learning results.'))
       .finally(() => setLoading(false));
   }, [sessionId]);
 
   const practiceIncorrect = async () => {
-    const res = await apiRequest<{ id: string }>('/api/learning/retry', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    });
-    navigate(`/learning/session/${res.id}`);
+    if (!sessionId || retrying || restarting) return;
+    setActionError(null);
+    setRetrying(true);
+    try {
+      const res = await apiRequest<{ id: string }>('/api/learning/retry', {
+        method: 'POST',
+        body: JSON.stringify({ session_id: sessionId }),
+      });
+      navigate(`/learning/session/${res.id}`);
+    } catch (err) {
+      setActionError((err as Error).message || 'Unable to start incorrect questions retry.');
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const restartSamePractice = async () => {
+    if (!data || retrying || restarting) return;
+    setActionError(null);
+    setRestarting(true);
+    try {
+      const res = await apiRequest<{ id: string }>('/api/learning/start', {
+        method: 'POST',
+        body: JSON.stringify({
+          chapter_id: data.chapter_id ?? null,
+          chapter_ids: data.chapter_ids ?? [],
+          question_types:
+            data.question_types && data.question_types.length > 0
+              ? data.question_types
+              : ['mcq', 'very_short', 'short', 'long'],
+          mode: data.mode || 'standard',
+          shuffle_mode: data.shuffle_mode || 'original',
+          restart: true,
+        }),
+      });
+      navigate(`/learning/session/${res.id}`);
+    } catch (err) {
+      setActionError((err as Error).message || 'Unable to restart this practice session.');
+    } finally {
+      setRestarting(false);
+    }
   };
 
   if (loading) {
@@ -94,24 +135,42 @@ export const LearningResultsPage: React.FC = () => {
         </div>
       </div>
 
+      {actionError && (
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700 text-center">
+          {actionError}
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-3 justify-center">
         {data.questions_requiring_retries > 0 && (
           <button
+            type="button"
+            disabled={retrying || restarting}
             onClick={practiceIncorrect}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-60"
           >
-            <RefreshCw className="w-4 h-4" /> Practice Incorrect Questions Again
+            {retrying ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            Practice Incorrect Questions Again ({data.questions_requiring_retries})
           </button>
         )}
+        <button
+          type="button"
+          disabled={retrying || restarting}
+          onClick={restartSamePractice}
+          className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold btn-primary disabled:opacity-60"
+        >
+          {restarting ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
+          Restart Same Practice
+        </button>
         <Link
           to="/learning/setup"
-          className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold btn-primary"
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-champagne bg-sand-selected hover:bg-champagne text-espresso text-sm font-semibold"
         >
-          <RotateCcw className="w-4 h-4" /> Restart / Choose Another Chapter
+          <BookOpen className="w-4 h-4" /> Choose Another Chapter
         </Link>
         <Link
           to="/dashboard"
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold"
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-sand-border bg-white hover:bg-ivory text-espresso text-sm font-semibold"
         >
           Return to Dashboard
         </Link>

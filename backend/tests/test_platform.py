@@ -1686,3 +1686,140 @@ def test_match_following_2m_and_3m_standalone_mode():
     assert res_data["accuracy_percentage"] == 100.0
 
 
+def test_results_practice_incorrect_and_restart_same_practice():
+    chapters = client.get("/api/chapters", headers=STUDENT_A).json()["chapters"]
+    ch1 = next(c for c in chapters if c["breakdown"]["very_short"] >= 2)
+
+    # 1. Start a single-chapter 2-mark session with mix_questions, fail Q1 once, then finish session
+    s = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={
+            "chapter_ids": [ch1["id"]],
+            "question_types": ["very_short"],
+            "mode": "standard",
+            "shuffle_mode": "mix_questions",
+            "restart": True,
+        },
+    ).json()
+    total_q = s["total_questions"]
+    assert total_q >= 2
+    missed_qid = s["current_question"]["id"]
+
+    curr = s
+    failed_once = False
+    while curr["session_status"] != "completed":
+        cq = curr["current_question"]
+        assert cq is not None
+        pts = cq["answer_points"] or []
+        mark_wrong = (cq["id"] == missed_qid and not failed_once)
+        if mark_wrong:
+            failed_once = True
+        checks = [
+            {"point_index": idx, "point_text": pt, "status": "no" if (mark_wrong and idx == 0) else "yes"}
+            for idx, pt in enumerate(pts)
+        ]
+        fb = client.post(
+            "/api/learning/answer",
+            headers=STUDENT_A,
+            json={
+                "session_id": curr["id"],
+                "question_id": cq["id"],
+                "point_checks": checks,
+            },
+        ).json()
+        curr = fb["session"]
+
+    # 2. Results endpoint returns missed count + original config needed by Restart Same Practice
+    res = client.get(f"/api/learning/sessions/{s['id']}/result", headers=STUDENT_A).json()
+    assert res["questions_requiring_retries"] == 1
+    assert res["chapter_ids"] == [ch1["id"]]
+    assert res["question_types"] == ["very_short"]
+    assert res["mode"] == "standard"
+    assert res["shuffle_mode"] == "mix_questions"
+
+    # 3. Practice Incorrect Questions Again launches ONLY that 1 missed question in same mode/type
+    retry_res = client.post("/api/learning/retry", headers=STUDENT_A, json={"session_id": s["id"]})
+    assert retry_res.status_code == 200
+    retry_sess = retry_res.json()
+    assert retry_sess["id"] != s["id"]
+    assert retry_sess["session_status"] == "in_progress"
+    assert retry_sess["mode"] == "standard"
+    assert retry_sess["question_types"] == ["very_short"]
+    assert retry_sess["total_questions"] == 1
+    assert retry_sess["current_question_id"] == missed_qid
+
+    # Completing that 1 missed question cleanly finishes with 0 retries -> retrying again returns 400
+    cq_r = retry_sess["current_question"]
+    finish_r = client.post(
+        "/api/learning/answer",
+        headers=STUDENT_A,
+        json={
+            "session_id": retry_sess["id"],
+            "question_id": missed_qid,
+            "point_checks": [{"point_index": i, "point_text": p, "status": "yes"} for i, p in enumerate(cq_r["answer_points"])],
+        },
+    ).json()
+    assert finish_r["session"]["session_status"] == "completed"
+    no_more = client.post("/api/learning/retry", headers=STUDENT_A, json={"session_id": retry_sess["id"]})
+    assert no_more.status_code == 400
+
+    # 4. Restart Same Practice launches a fresh session with exact full chapter questions & mode
+    restarted = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={
+            "chapter_id": res["chapter_id"],
+            "chapter_ids": res["chapter_ids"],
+            "question_types": res["question_types"],
+            "mode": res["mode"],
+            "shuffle_mode": res["shuffle_mode"],
+            "restart": True,
+        },
+    )
+    assert restarted.status_code == 200
+    rs = restarted.json()
+    assert rs["id"] != s["id"]
+    assert rs["total_questions"] == total_q
+    assert rs["mode"] == "standard"
+    assert rs["shuffle_mode"] == "mix_questions"
+
+    # 5. Match the Following single missed question retry preserves decoys (>= 2 shuffled options)
+    sm = client.post(
+        "/api/learning/start",
+        headers=STUDENT_A,
+        json={"chapter_ids": [ch1["id"]], "question_types": ["very_short"], "mode": "match_following", "restart": True},
+    ).json()
+    pm = sm["pending_batch_match"]
+    q0 = pm["questions"][0]["question_id"]
+    q1 = pm["questions"][1]["question_id"]
+    with SessionLocal() as db:
+        ans_map = {
+            q.id: (q.answer_text or "").strip()
+            for q in db.query(Question).filter(Question.chapter_id == ch1["id"], Question.question_type == "very_short").all()
+        }
+    key_map = {sa["answer_text"].strip(): sa["answer_key"] for sa in pm["shuffled_answers"]}
+    client.post(
+        "/api/learning/match/attempt",
+        headers=STUDENT_A,
+        json={"session_id": sm["id"], "batch_number": 1, "question_id": q0, "answer_key": key_map[ans_map[q1]]},
+    )
+    sc_m = sm
+    while sc_m["session_status"] != "completed":
+        pm_c = sc_m["pending_batch_match"]
+        km_c = {sa["answer_text"].strip(): sa["answer_key"] for sa in pm_c["shuffled_answers"]}
+        for q_item in pm_c["questions"]:
+            resp_m = client.post(
+                "/api/learning/match/attempt",
+                headers=STUDENT_A,
+                json={"session_id": sc_m["id"], "batch_number": pm_c["batch_number"], "question_id": q_item["question_id"], "answer_key": km_c[ans_map[q_item["question_id"]]]},
+            ).json()
+            sc_m = resp_m["session"]
+
+    sm_retry = client.post("/api/learning/retry", headers=STUDENT_A, json={"session_id": sm["id"]}).json()
+    assert sm_retry["mode"] == "match_following"
+    assert sm_retry["total_questions"] == 1
+    assert sm_retry["pending_batch_match"]["questions"][0]["question_id"] == q0
+    assert len(sm_retry["pending_batch_match"]["shuffled_answers"]) >= 2
+
+

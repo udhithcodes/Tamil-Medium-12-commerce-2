@@ -360,7 +360,11 @@ export interface LearningResultSummary {
   accuracy_percentage: number;
   completed_chapters: Array<{ id: string; chapter_number: number; tamil_title: string }>;
   remaining_chapters: Array<{ id: string; chapter_number: number; tamil_title: string }>;
+  chapter_id?: string | null;
   chapter_ids: string[];
+  question_types?: QuestionType[];
+  mode?: 'standard' | 'incorrect_only' | 'interactive_2m' | 'match_following';
+  shuffle_mode?: ShuffleMode;
 }
 
 export interface ExamAvailability {

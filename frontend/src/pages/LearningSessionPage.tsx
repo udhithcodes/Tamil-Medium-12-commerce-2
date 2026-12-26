@@ -224,7 +224,11 @@ export const LearningSessionPage: React.FC = () => {
           expected_version: session.version,
         }),
       });
-      setFeedback(res);
+      if (isPointCheck) {
+        advanceAfterFeedback(res);
+      } else {
+        setFeedback(res);
+      }
       localStorage.removeItem(draftKey);
     } catch (err) {
       setError((err as Error).message);
@@ -250,26 +254,30 @@ export const LearningSessionPage: React.FC = () => {
     setError(null);
   };
 
+  const advanceAfterFeedback = (fb: LearningAnswerFeedback) => {
+    if (fb.round_summary) {
+      setActiveRoundSummary(fb.round_summary);
+      setPendingNextSession(fb.session);
+      resetQuestionInputs();
+      return;
+    }
+    if (fb.batch_summary) {
+      setActiveBatchSummary(fb.batch_summary);
+      setPendingNextSession(fb.session);
+      resetQuestionInputs();
+      return;
+    }
+    if (fb.session_completed) {
+      navigate(`/learning/results/${fb.session.id}`);
+      return;
+    }
+    setSession(fb.session);
+    resetQuestionInputs();
+  };
+
   const handleNextQuestion = () => {
     if (!feedback) return;
-    if (feedback.round_summary) {
-      setActiveRoundSummary(feedback.round_summary);
-      setPendingNextSession(feedback.session);
-      resetQuestionInputs();
-      return;
-    }
-    if (feedback.batch_summary) {
-      setActiveBatchSummary(feedback.batch_summary);
-      setPendingNextSession(feedback.session);
-      resetQuestionInputs();
-      return;
-    }
-    if (feedback.session_completed) {
-      navigate(`/learning/results/${feedback.session.id}`);
-      return;
-    }
-    setSession(feedback.session);
-    resetQuestionInputs();
+    advanceAfterFeedback(feedback);
   };
 
   const handleContinueFromRoundSummary = async () => {

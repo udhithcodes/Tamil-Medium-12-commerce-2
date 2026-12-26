@@ -19,6 +19,7 @@ from app.services.learning_service import (
     clear_unfinished_learning_sessions,
     delete_learning_session,
     get_learning_session_result,
+    retry_incorrect_from_session,
     serialize_session_state,
     start_learning_session,
     submit_learning_answer,
@@ -165,10 +166,7 @@ def api_retry_learning(
     db: Session = Depends(get_db),
 ):
     if body.session_id:
-        sess = db.get(LearningSession, body.session_id)
-        if not sess or sess.user_id != user.id:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Learning session not found.")
-        return serialize_session_state(db, sess)
+        return retry_incorrect_from_session(db=db, user_id=user.id, session_id=body.session_id)
 
     chapter_ids = [body.chapter_id] if body.chapter_id else []
     return start_learning_session(

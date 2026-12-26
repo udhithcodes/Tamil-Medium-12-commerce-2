@@ -859,6 +859,8 @@ def start_learning_session(
     mode: str = "standard",
     shuffle_mode: str = "original",
     restart: bool = False,
+    only_question_ids: list[str] | None = None,
+    match_decoy_pool_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     if shuffle_mode not in VALID_SHUFFLE_MODES:
         shuffle_mode = "original"
@@ -901,10 +903,17 @@ def start_learning_session(
             ),
         )
     )
-    if target_chapter_ids:
+    if target_chapter_ids and not only_question_ids:
         stmt = stmt.where(Question.chapter_id.in_(target_chapter_ids))
     if effective_types:
         stmt = stmt.where(Question.question_type.in_(effective_types))
+    if only_question_ids is not None:
+        if not only_question_ids:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No incorrect questions found to retry.",
+            )
+        stmt = stmt.where(Question.id.in_(only_question_ids))
 
     questions = list(db.execute(stmt).all())
 
@@ -973,7 +982,12 @@ def start_learning_session(
             "remaining_initial": [],
             "in_retry_phase": False,
             "completed_match_batches": [],
-            "pending_batch_match": _create_pending_batch_match(1, batch_1),
+            "decoy_pool_ids": list(match_decoy_pool_ids) if match_decoy_pool_ids else None,
+            "pending_batch_match": _create_pending_batch_match(
+                1,
+                batch_1,
+                batch_ids=match_decoy_pool_ids or batch_1,
+            ),
         }
     else:
         initial_batch_state = {
@@ -986,7 +1000,11 @@ def start_learning_session(
     for attempt in range(2):
         # Reuse unfinished session only if the student has already answered at least one
         # question in it, and chapters/types/mode/shuffle_mode/flow all match.
-        if not restart and mode in ("standard", "interactive_2m", "match_following"):
+        if (
+            not restart
+            and only_question_ids is None
+            and mode in ("standard", "interactive_2m", "match_following")
+        ):
             existing_q = select(LearningSession).where(
                 LearningSession.user_id == user_id,
                 LearningSession.session_status == "in_progress",
@@ -1011,7 +1029,7 @@ def start_learning_session(
                     sess.session_status = "abandoned"
 
         # Mark previous matching in-progress session as abandoned on explicit restart
-        if restart:
+        if restart and only_question_ids is None:
             prev_q = select(LearningSession).where(
                 LearningSession.user_id == user_id,
                 LearningSession.session_status == "in_progress",
@@ -1855,7 +1873,8 @@ def submit_learning_match_attempt(
         else:
             round_completed = True
             q_order = list(session.question_order or [])
-            full_batch_ids = _get_batch_ids(q_order, batch_number)
+            decoy_pool = list(batch_state.get("decoy_pool_ids") or [])
+            full_batch_ids = decoy_pool if decoy_pool else _get_batch_ids(q_order, batch_number)
             if wrong_qids:
                 # Mistakes happened during this round -> repeat ONLY the missed question(s) in a fresh shuffled round
                 round_has_errors = True
@@ -1890,7 +1909,11 @@ def submit_learning_match_attempt(
                     session.current_batch = next_batch
                     batch_unlocked_next = True
                     if session.mode == "match_following":
-                        next_batch_pending = _create_pending_batch_match(next_batch, next_batch_ids)
+                        next_batch_pending = _create_pending_batch_match(
+                            next_batch,
+                            next_batch_ids,
+                            batch_ids=decoy_pool or (q_order if len(next_batch_ids) == 1 else next_batch_ids),
+                        )
                     else:
                         next_question_id = next_batch_ids[0]
                         remaining_initial = next_batch_ids[1:]
@@ -1909,6 +1932,8 @@ def submit_learning_match_attempt(
                     "retry_pass_remaining": [],
                     "completed_match_batches": completed_matches,
                 }
+                if decoy_pool:
+                    next_batch_state["decoy_pool_ids"] = decoy_pool
                 if next_batch_pending is not None:
                     next_batch_state["pending_batch_match"] = next_batch_pending
                 session.batch_state = next_batch_state
@@ -2124,8 +2149,62 @@ def get_learning_session_result(db: Session, user_id: str, session_id: str) -> d
         "accuracy_percentage": accuracy,
         "completed_chapters": completed_chapters,
         "remaining_chapters": remaining_chapters,
-        "chapter_ids": session.chapter_ids,
+        "chapter_id": session.chapter_id,
+        "chapter_ids": list(session.chapter_ids or []),
+        "question_types": list(session.question_types or []),
+        "mode": session.mode,
+        "shuffle_mode": (session.batch_state or {}).get("shuffle_mode", "original"),
     }
+
+
+def retry_incorrect_from_session(db: Session, user_id: str, session_id: str) -> dict[str, Any]:
+    """Start a fresh practice session with ONLY the missed questions from a completed session."""
+    src = db.get(LearningSession, session_id)
+    if not src or src.user_id != user_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Learning session not found.")
+
+    missed_qids = list(dict.fromkeys(src.required_retry_questions or []))
+    if not missed_qids:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="There are no incorrect questions to retry in this session.",
+        )
+
+    src_chapters = list(src.chapter_ids or ([src.chapter_id] if src.chapter_id else []))
+    src_types = list(src.question_types or ["mcq", "very_short", "short", "long"])
+    src_shuffle = (src.batch_state or {}).get("shuffle_mode", "original")
+    target_mode = src.mode if src.mode in ("standard", "interactive_2m", "match_following") else "standard"
+
+    decoy_pool: list[str] | None = None
+    if target_mode == "match_following":
+        pool = list(dict.fromkeys(src.question_order or []))
+        if len(pool) <= 1:
+            extra = list(
+                db.scalars(
+                    select(Question.id)
+                    .where(
+                        Question.question_type.in_(src_types),
+                        Question.is_published.is_(True),
+                        Question.is_verified.is_(True),
+                    )
+                    .limit(4)
+                ).all()
+            )
+            pool = list(dict.fromkeys(pool + extra))
+        decoy_pool = pool
+
+    return start_learning_session(
+        db=db,
+        user_id=user_id,
+        chapter_id=src.chapter_id,
+        chapter_ids=src_chapters,
+        question_types=src_types,
+        mode=target_mode,
+        shuffle_mode=src_shuffle,
+        restart=True,
+        only_question_ids=missed_qids,
+        match_decoy_pool_ids=decoy_pool,
+    )
 
 
 def delete_learning_session(db: Session, user_id: str, session_id: str) -> dict[str, Any]:
