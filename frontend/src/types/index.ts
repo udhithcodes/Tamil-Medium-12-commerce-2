@@ -502,3 +502,27 @@ export interface AdminQuestion {
   is_published: boolean;
   updated_at?: string | null;
 }
+
+export type DescriptiveQuestionType = 'very_short' | 'short' | 'long';
+
+export interface DescriptiveQuestionBankItem {
+  id: string;
+  chapter_id: string;
+  chapter_number: number | null;
+  chapter_title: string;
+  question_number: string;
+  question_type: DescriptiveQuestionType;
+  marks: number;
+  question_text: string;
+  answer_text: string | null;
+  easy_answer_text: string | null;
+  source_page: number | null;
+}
+
+export interface DescriptiveQuestionBankResponse {
+  question_type: DescriptiveQuestionType;
+  answers_locked: boolean;
+  counts: Record<DescriptiveQuestionType, number>;
+  total: number;
+  questions: DescriptiveQuestionBankItem[];
+}

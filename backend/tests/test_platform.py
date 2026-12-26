@@ -1838,3 +1838,89 @@ def test_results_practice_incorrect_and_restart_same_practice():
     assert len(sm_retry["pending_batch_match"]["shuffled_answers"]) >= 2
 
 
+def test_descriptive_questions_bank_2m_3m_5m_only():
+    # Ensure STUDENT_B has no stale active timed exam before testing
+    # 1. Strictly 2M (very_short = 111), 3M (short = 84), and 5M (long = 68) — never MCQs
+    r2 = client.get("/api/chapters/questions-bank?question_type=very_short", headers=STUDENT_B)
+    assert r2.status_code == 200
+    d2 = r2.json()
+    assert d2["question_type"] == "very_short"
+    assert d2["counts"] == {"very_short": 111, "short": 84, "long": 68}
+    assert d2["total"] == 111
+    assert all(q["question_type"] == "very_short" and q["marks"] == 2 for q in d2["questions"])
+    assert all(bool(q["answer_text"]) and bool(q["easy_answer_text"]) for q in d2["questions"])
+
+    r3 = client.get("/api/chapters/questions-bank?question_type=short", headers=STUDENT_B)
+    assert r3.status_code == 200
+    d3 = r3.json()
+    assert d3["total"] == 84
+    assert all(q["question_type"] == "short" and q["marks"] == 3 for q in d3["questions"])
+    assert all(bool(q["answer_text"]) and bool(q["easy_answer_text"]) for q in d3["questions"])
+
+    r5 = client.get("/api/chapters/questions-bank?question_type=long", headers=STUDENT_B)
+    assert r5.status_code == 200
+    d5 = r5.json()
+    assert d5["total"] == 68
+    assert all(q["question_type"] == "long" and q["marks"] == 5 for q in d5["questions"])
+    assert all(bool(q["answer_text"]) and q["easy_answer_text"] is None for q in d5["questions"])
+
+    # 2. Requesting 1M MCQs must be rejected cleanly
+    bad_mcq = client.get("/api/chapters/questions-bank?question_type=mcq", headers=STUDENT_B)
+    assert bad_mcq.status_code == 422
+
+    # 3. Chapter filter + Tamil search work accurately
+    chapters = client.get("/api/chapters", headers=STUDENT_B).json()["chapters"]
+    ch1 = chapters[0]
+    rc = client.get(
+        f"/api/chapters/questions-bank?question_type=very_short&chapter_id={ch1['id']}",
+        headers=STUDENT_B,
+    )
+    assert rc.status_code == 200
+    dc = rc.json()
+    assert dc["total"] == ch1["verified_breakdown"]["very_short"]
+    assert dc["counts"]["very_short"] == ch1["verified_breakdown"]["very_short"]
+    assert dc["counts"]["short"] == ch1["verified_breakdown"]["short"]
+    assert dc["counts"]["long"] == ch1["verified_breakdown"]["long"]
+    assert all(q["chapter_id"] == ch1["id"] for q in dc["questions"])
+
+    rs = client.get(
+        "/api/chapters/questions-bank?question_type=very_short&search=மேலாண்மை",
+        headers=STUDENT_B,
+    )
+    assert rs.status_code == 200
+    assert 1 <= rs.json()["total"] < 111
+
+    # 4. Active timed Real Exam locks answers for that student while leaving ADMIN/other users unlocked
+    ex = client.post(
+        "/api/exams/start",
+        headers=STUDENT_B,
+        json={"exam_mode": "chapter_wise", "chapter_ids": [ch1["id"]], "include_descriptive": True},
+    )
+    assert ex.status_code == 200
+    ex_id = ex.json()["id"]
+
+    locked_res = client.get(
+        f"/api/chapters/questions-bank?question_type=very_short&chapter_id={ch1['id']}",
+        headers=STUDENT_B,
+    ).json()
+    assert locked_res["answers_locked"] is True
+    assert all(q["answer_text"] is None and q["easy_answer_text"] is None for q in locked_res["questions"])
+
+    unlocked_other = client.get(
+        f"/api/chapters/questions-bank?question_type=very_short&chapter_id={ch1['id']}",
+        headers=ADMIN,
+    ).json()
+    assert unlocked_other["answers_locked"] is False
+    assert all(bool(q["answer_text"]) for q in unlocked_other["questions"])
+
+    # Submit STUDENT_B's exam -> answers unlock immediately afterward
+    sub = client.post(f"/api/exams/{ex_id}/submit", headers=STUDENT_B)
+    assert sub.status_code == 200
+    after_sub = client.get(
+        f"/api/chapters/questions-bank?question_type=very_short&chapter_id={ch1['id']}",
+        headers=STUDENT_B,
+    ).json()
+    assert after_sub["answers_locked"] is False
+    assert all(bool(q["answer_text"]) and bool(q["easy_answer_text"]) for q in after_sub["questions"])
+
+

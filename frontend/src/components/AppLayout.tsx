@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   ClipboardCheck,
+  FileText,
   History,
   LayoutDashboard,
   LogOut,
@@ -60,6 +61,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   const navItems = [
     { to: '/dashboard', label: 'Dashboard', sub: 'Overview & Stats', icon: LayoutDashboard },
     { to: '/chapters', label: 'Chapters', sub: 'All 28 Chapters', icon: BookOpen },
+    { to: '/questions', label: 'Questions', sub: '2M, 3M & 5M Only', icon: FileText },
     { to: '/learning/setup', label: 'Learning Exam', sub: '5-Question Retry Mode', icon: GraduationCap },
     { to: '/exam/setup', label: 'Real Exam', sub: 'Timed Simulation', icon: ClipboardCheck },
     { to: '/history', label: 'Exam History', sub: 'Past Attempts', icon: History },

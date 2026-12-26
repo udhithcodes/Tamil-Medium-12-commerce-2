@@ -12,6 +12,7 @@ const lazyPage = <T extends Record<string, React.ComponentType<any>>>(
 ) => lazy(() => loader().then((mod) => ({ default: mod[name] })));
 
 const ChaptersPage = lazyPage(() => import('./pages/ChaptersPage'), 'ChaptersPage');
+const QuestionsPage = lazyPage(() => import('./pages/QuestionsPage'), 'QuestionsPage');
 const LearningSetupPage = lazyPage(() => import('./pages/LearningSetupPage'), 'LearningSetupPage');
 const LearningSessionPage = lazyPage(() => import('./pages/LearningSessionPage'), 'LearningSessionPage');
 const LearningResultsPage = lazyPage(() => import('./pages/LearningResultsPage'), 'LearningResultsPage');
@@ -51,6 +52,7 @@ export const App: React.FC = () => (
           <Route path="/login" element={<LoginPage />} />
           <Route path="/dashboard" element={withLayout(<DashboardPage />)} />
           <Route path="/chapters" element={withLayout(<ChaptersPage />)} />
+          <Route path="/questions" element={withLayout(<QuestionsPage />)} />
           <Route path="/learning/setup" element={withLayout(<LearningSetupPage />)} />
           <Route path="/learning/session/:sessionId" element={withLayout(<LearningSessionPage />)} />
           <Route path="/learning/results/:sessionId" element={withLayout(<LearningResultsPage />)} />
