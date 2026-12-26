@@ -11,12 +11,14 @@ import {
   Loader2,
   Lock,
   RefreshCw,
+  Sparkles,
   Unlock,
   X,
   XCircle,
   AlertTriangle,
 } from 'lucide-react';
 import { apiRequest } from '../services/api';
+import { CelebrationEffects } from '../components/CelebrationEffects';
 import { LearningMatchActivity } from '../components/LearningMatchActivity';
 import { RichAnswerText } from '../components/RichAnswerText';
 import type {
@@ -368,9 +370,21 @@ export const LearningSessionPage: React.FC = () => {
   if (activeRoundSummary) {
     return (
       <div className="max-w-4xl mx-auto space-y-5">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-6">
+        {activeRoundSummary.wrong_in_round === 0 && (
+          <CelebrationEffects
+            triggerKey={`round-${session.id}-${activeRoundSummary.round_number}`}
+            intensity="high"
+          />
+        )}
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-6 animate-celebration-pop">
           <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
+              {activeRoundSummary.wrong_in_round === 0 && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold mb-2">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+                  வாழ்த்துக்கள்! Round Passed 100%!
+                </div>
+              )}
               <div className="text-xs font-semibold text-espresso-secondary">{session.chapter_title}</div>
               <h1 className="font-display text-xl sm:text-2xl font-bold text-espresso mt-0.5">
                 Round {activeRoundSummary.round_number} Complete ({activeRoundSummary.total_in_round} Questions)
@@ -479,9 +493,21 @@ export const LearningSessionPage: React.FC = () => {
   if (activeBatchSummary) {
     return (
       <div className="max-w-4xl mx-auto space-y-5">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-6">
+        {!activeBatchSummary.has_retry_questions && (
+          <CelebrationEffects
+            triggerKey={`batch-${session.id}-${activeBatchSummary.batch_number}`}
+            intensity={activeBatchSummary.session_completed ? 'high' : 'medium'}
+          />
+        )}
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-6 animate-celebration-pop">
           <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
+              {!activeBatchSummary.has_retry_questions && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold mb-2">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+                  வாழ்த்துக்கள்! Batch {activeBatchSummary.batch_number} Passed 100%!
+                </div>
+              )}
               <div className="text-xs font-semibold text-espresso-secondary">{session.chapter_title}</div>
               <h1 className="font-display text-xl sm:text-2xl font-bold text-espresso mt-0.5">
                 Batch {activeBatchSummary.batch_number} Summary ({activeBatchSummary.total_questions} Questions)

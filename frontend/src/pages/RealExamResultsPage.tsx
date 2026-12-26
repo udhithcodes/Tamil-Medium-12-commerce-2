@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Award, CheckCircle2, Clock, Loader2, XCircle, BookOpen } from 'lucide-react';
+import { Award, CheckCircle2, Clock, Loader2, Sparkles, XCircle, BookOpen } from 'lucide-react';
+import { CelebrationEffects } from '../components/CelebrationEffects';
+import { useAuth } from '../contexts/AuthContext';
 import { apiRequest } from '../services/api';
 import { RichAnswerText } from '../components/RichAnswerText';
 import type { ExamResultDetail } from '../types';
@@ -8,6 +10,7 @@ import { formatDateTime, QUESTION_TYPE_LABELS } from '../utils/format';
 
 export const RealExamResultsPage: React.FC = () => {
   const { examId } = useParams<{ examId: string }>();
+  const { user } = useAuth();
   const [data, setData] = useState<ExamResultDetail | null>(null);
   const [filter, setFilter] = useState<'all' | 'wrong' | 'correct' | 'manual_review'>('all');
   const [loading, setLoading] = useState(true);
@@ -40,15 +43,27 @@ export const RealExamResultsPage: React.FC = () => {
     return true;
   });
 
+  const showExamGreeting = data.exam_status === 'submitted' && data.percentage >= 50;
+  const firstName = (user?.full_name || 'Student').trim().split(/\s+/)[0];
+
   return (
     <div className="space-y-6">
+      {showExamGreeting && <CelebrationEffects triggerKey={data.exam_id} intensity="medium" />}
+
       {/* Header Banner */}
-      <div className="bg-espresso text-ivory rounded-3xl p-5 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 shadow-editorial-lg">
+      <div className="bg-espresso text-ivory rounded-3xl p-5 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 shadow-editorial-lg animate-celebration-pop">
         <div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-champagne/20 border border-champagne/40 text-xs font-semibold mb-2 text-ivory">
-            <Award className="w-3.5 h-3.5 text-champagne" />
-            {data.exam_status === 'expired' ? 'Auto-Submitted (Time Expired)' : 'Examination Results'}
-          </span>
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-champagne/20 border border-champagne/40 text-xs font-semibold text-ivory">
+              <Award className="w-3.5 h-3.5 text-champagne" />
+              {data.exam_status === 'expired' ? 'Auto-Submitted (Time Expired)' : 'Examination Results'}
+            </span>
+            {showExamGreeting && (
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 text-xs font-bold">
+                <Sparkles className="w-3 h-3" /> வாழ்த்துக்கள், {firstName}!
+              </span>
+            )}
+          </div>
           <h1 className="font-display text-2xl font-bold text-ivory">{data.exam_title}</h1>
           <p className="text-[#E3D8CA] text-xs mt-1">Submitted: {formatDateTime(data.submitted_at)}</p>
         </div>

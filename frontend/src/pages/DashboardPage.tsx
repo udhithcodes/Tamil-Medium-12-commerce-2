@@ -322,9 +322,16 @@ export const DashboardPage: React.FC = () => {
                   <span className="text-sm font-medium text-espresso min-w-0 break-words">
                     Chapter {ch.chapter_number} – {ch.tamil_title}
                   </span>
-                  <span className="text-xs font-bold text-espresso tabular-nums shrink-0">
-                    {ch.progress_percent}%
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {ch.progress_percent >= 100 && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-bold">
+                        Completed ✓
+                      </span>
+                    )}
+                    <span className="text-xs font-bold text-espresso tabular-nums">
+                      {ch.progress_percent}%
+                    </span>
+                  </div>
                 </div>
                 <div className="w-full h-2 bg-sand-selected rounded-full overflow-hidden">
                   <div

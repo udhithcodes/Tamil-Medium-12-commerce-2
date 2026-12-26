@@ -1,16 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Award, BookOpen, CheckCircle2, Loader2, RefreshCw, RotateCcw } from 'lucide-react';
+import { Award, BookOpen, CheckCircle2, Loader2, RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
+import { CelebrationEffects } from '../components/CelebrationEffects';
+import { useAuth } from '../contexts/AuthContext';
 import { apiRequest } from '../services/api';
 import type { LearningResultSummary } from '../types';
 
 export const LearningResultsPage: React.FC = () => {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [data, setData] = useState<LearningResultSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [retrying, setRetrying] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  const [replayCount, setReplayCount] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -79,16 +83,50 @@ export const LearningResultsPage: React.FC = () => {
     return <div className="text-red-600 p-6">Unable to load learning results.</div>;
   }
 
+  const firstName = (user?.full_name || 'Student').trim().split(/\s+/)[0];
+  const greetingTitle =
+    data.accuracy_percentage >= 100
+      ? `வாழ்த்துக்கள், ${firstName}! 100% Mastery!`
+      : data.accuracy_percentage >= 80
+        ? `சிறப்பு, ${firstName}! Great Work!`
+        : `வாழ்த்துக்கள், ${firstName}! Well Done!`;
+  const greetingNote =
+    data.accuracy_percentage >= 100
+      ? `You answered every single question cleanly on your first try across all ${data.total_questions} items.`
+      : `You completed all ${data.total_questions} questions in this topic — every retry helped lock it in!`;
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="bg-espresso text-ivory rounded-3xl p-8 text-center space-y-3 shadow-editorial-lg">
+      <CelebrationEffects triggerKey={`${data.session_id}-${replayCount}`} intensity="high" />
+
+      <div className="bg-espresso text-ivory rounded-3xl p-6 sm:p-8 text-center space-y-3 shadow-editorial-lg animate-celebration-pop relative overflow-hidden">
+        <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-champagne/25 border border-champagne/50 text-champagne text-xs font-bold">
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span>{greetingTitle}</span>
+        </div>
         <div className="w-14 h-14 rounded-2xl bg-champagne/20 border border-champagne/40 flex items-center justify-center mx-auto">
           <Award className="w-8 h-8 text-champagne" />
         </div>
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-ivory">Learning Session Completed!</h1>
-        <p className="text-[#E3D8CA] text-sm">
-          You have answered all {data.total_questions} questions correctly at least once.
+        <p className="text-[#E3D8CA] text-sm max-w-xl mx-auto">
+          {greetingNote}
         </p>
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          {data.completed_chapters.length > 0 && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 text-xs font-semibold">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {data.completed_chapters.length} Chapter Topic{data.completed_chapters.length > 1 ? 's' : ''} 100% Mastered
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setReplayCount((c) => c + 1)}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-ivory text-xs font-semibold transition-colors"
+          >
+            <Sparkles className="w-3 h-3 text-champagne" />
+            Celebrate Again
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

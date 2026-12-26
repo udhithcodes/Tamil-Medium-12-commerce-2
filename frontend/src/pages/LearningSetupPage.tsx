@@ -7,7 +7,6 @@ import {
   Loader2,
   MousePointerClick,
   Play,
-  RotateCcw,
   Shuffle,
   Trash2,
 } from 'lucide-react';
@@ -547,11 +546,10 @@ export const LearningSetupPage: React.FC = () => {
                             key={`match_${item.qt}`}
                             type="button"
                             onClick={() => toggleMatchType(item.qt)}
-                            className={`p-4 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${
-                              active
-                                ? 'border-espresso bg-sand-selected'
-                                : 'border-champagne/60 bg-ivory hover:border-espresso'
-                            }`}
+                            className={`p-4 rounded-xl border-2 text-left transition-all flex items-start justify-between gap-2 ${active
+                              ? 'border-espresso bg-sand-selected'
+                              : 'border-champagne/60 bg-ivory hover:border-espresso'
+                              }`}
                           >
                             <div>
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-champagne text-espresso text-[10px] font-bold mb-1.5">
@@ -615,19 +613,11 @@ export const LearningSetupPage: React.FC = () => {
         <div className="flex flex-wrap gap-3 pt-6 border-t border-sand-border">
           <button
             disabled={starting}
-            onClick={() => handleStart(false)}
-            className="flex-1 min-w-0 sm:min-w-[200px] inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 text-sm font-semibold btn-primary disabled:opacity-60"
+            onClick={() => handleStart(true)}
+            className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 text-sm font-semibold btn-primary disabled:opacity-60"
           >
             {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-            Start / Resume Learning Exam
-          </button>
-          <button
-            disabled={starting}
-            onClick={() => handleStart(true)}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-semibold btn-outline"
-          >
-            <RotateCcw className="w-4 h-4" />
-            Restart Fresh
+            Start Learning Exam
           </button>
         </div>
       </div>

@@ -8,11 +8,13 @@ import {
   Loader2,
   RefreshCw,
   Shuffle,
+  Sparkles,
   Unlock,
   X,
   XCircle,
 } from 'lucide-react';
 import { apiRequest } from '../services/api';
+import { CelebrationEffects } from './CelebrationEffects';
 import { RichAnswerText } from './RichAnswerText';
 import type {
   LearningMatchAttemptResult,
@@ -271,7 +273,15 @@ export const LearningMatchActivity: React.FC<LearningMatchActivityProps> = ({
   if (completedResult) {
     return (
       <div className="max-w-4xl mx-auto space-y-5">
-        <div className="card-editorial border-2 border-emerald-400 bg-emerald-50 p-5 sm:p-8 space-y-5">
+        <CelebrationEffects
+          triggerKey={`match-${sessionId}-${liveMatch.batch_number}`}
+          intensity={completedResult.session_completed ? 'high' : 'medium'}
+        />
+        <div className="card-editorial border-2 border-emerald-400 bg-emerald-50 p-5 sm:p-8 space-y-5 animate-celebration-pop">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+            வாழ்த்துக்கள்! Batch {liveMatch.batch_number} Matched 100%!
+          </div>
           <div className="flex items-start gap-3">
             <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0 mt-0.5" />
             <div>

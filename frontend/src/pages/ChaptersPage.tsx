@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, CheckSquare, Loader2, Play, RotateCcw, Search, Square } from 'lucide-react';
+import { BookOpen, CheckSquare, Loader2, Play, RotateCcw, Search, Sparkles, Square } from 'lucide-react';
 import { apiRequest } from '../services/api';
 import type { ChapterSummary } from '../types';
 
@@ -129,9 +129,16 @@ export const ChaptersPage: React.FC = () => {
             >
               <div>
                 <div className="flex items-start justify-between gap-2 mb-3">
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-espresso text-ivory text-xs font-bold">
-                    Chapter {ch.chapter_number}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-espresso text-ivory text-xs font-bold">
+                      Chapter {ch.chapter_number}
+                    </span>
+                    {ch.progress_percent >= 100 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-[11px] font-bold">
+                        <Sparkles className="w-3 h-3" /> Completed
+                      </span>
+                    )}
+                  </div>
                   <button
                     onClick={() => toggle(ch.id)}
                     className="text-espresso hover:text-espresso-secondary"
