@@ -2175,15 +2175,49 @@ def retry_incorrect_from_session(db: Session, user_id: str, session_id: str) -> 
 
     missed_qids = list(dict.fromkeys(src.required_retry_questions or []))
     if not missed_qids:
+        # Fallback for legacy sessions: derive any questions answered wrong at least once
+        wrong_attempts = list(
+            db.scalars(
+                select(LearningAttempt.question_id).where(
+                    LearningAttempt.session_id == src.id,
+                    LearningAttempt.user_id == user_id,
+                    LearningAttempt.is_correct.is_(False),
+                )
+            ).all()
+        )
+        wrong_set = set(wrong_attempts)
+        order_index = {qid: idx for idx, qid in enumerate(src.question_order or [])}
+        missed_qids = sorted(wrong_set, key=lambda qid: order_index.get(qid, 999999))
+
+    if not missed_qids:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="There are no incorrect questions to retry in this session.",
         )
 
     src_chapters = list(src.chapter_ids or ([src.chapter_id] if src.chapter_id else []))
-    src_types = list(src.question_types or ["mcq", "very_short", "short", "long"])
+    normalized_mode = "interactive_2m" if src.mode == "interactive" else src.mode
+    target_mode = (
+        normalized_mode
+        if normalized_mode in ("standard", "interactive_2m", "match_following")
+        else "standard"
+    )
+    missed_types = list(
+        dict.fromkeys(
+            db.scalars(
+                select(Question.question_type).where(Question.id.in_(missed_qids))
+            ).all()
+        )
+    )
+    raw_src_types = list(src.question_types or [])
+    if target_mode in ("interactive_2m", "match_following"):
+        # Derive actual 2M/3M types from missed questions if src.question_types was missing/broad
+        derived_interactive = [qt for qt in missed_types if qt in ("very_short", "short")]
+        filtered_src = [qt for qt in raw_src_types if qt in ("very_short", "short")]
+        src_types = list(dict.fromkeys(filtered_src + derived_interactive)) or ["very_short"]
+    else:
+        src_types = raw_src_types or missed_types or ["mcq", "very_short", "short", "long"]
     src_shuffle = (src.batch_state or {}).get("shuffle_mode", "original")
-    target_mode = src.mode if src.mode in ("standard", "interactive_2m", "match_following") else "standard"
 
     decoy_pool: list[str] | None = None
     if target_mode == "match_following":

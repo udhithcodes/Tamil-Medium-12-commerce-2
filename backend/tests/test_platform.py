@@ -1924,3 +1924,234 @@ def test_descriptive_questions_bank_2m_3m_5m_only():
     assert all(bool(q["answer_text"]) and bool(q["easy_answer_text"]) for q in after_sub["questions"])
 
 
+def test_all_learning_sections_practice_incorrect_and_restart():
+    from app.services.learning_service import _build_interactive_2m_spec
+
+    chapters = client.get("/api/chapters", headers=STUDENT_A).json()["chapters"]
+    ch1 = next(c for c in chapters if c["breakdown"]["very_short"] >= 2 and c["breakdown"]["short"] >= 2)
+
+    with SessionLocal() as db:
+        ch_questions = {
+            q.id: q
+            for q in db.query(Question).filter(Question.chapter_id == ch1["id"]).all()
+        }
+        specs = {
+            qid: _build_interactive_2m_spec(db, q)
+            for qid, q in ch_questions.items()
+            if q.question_type in ("very_short", "short")
+        }
+
+    def build_answer_payload(cq: dict, mode: str, wrong: bool) -> dict:
+        qid = cq["id"]
+        if mode == "interactive_2m":
+            spec = specs.get(qid)
+            if spec is None:
+                return {"self_assessed_correct": not wrong}
+            exp = spec["expected_answers"]
+            if wrong:
+                bad = [o["text"] for o in cq["interactive_2m"]["options"] if o["text"] not in exp]
+                placed = (bad * 4)[: len(exp)]
+            else:
+                placed = list(exp)
+            return {"interactive_answers": placed}
+        if cq["question_type"] == "mcq":
+            ca = ch_questions[qid].correct_answer
+            ans = next(o["key"] for o in cq["options"] if o["key"] != ca) if wrong else ca
+            return {"selected_answer": ans}
+        if cq.get("answer_points"):
+            return {
+                "point_checks": [
+                    {"point_index": idx, "point_text": pt, "status": "no" if (wrong and idx == 0) else "yes"}
+                    for idx, pt in enumerate(cq["answer_points"])
+                ]
+            }
+        return {"self_assessed_correct": not wrong}
+
+    all_modes = [
+        ("MCQ 1M", ["mcq"], "standard", "mix_both"),
+        ("Checklist 2M", ["very_short"], "standard", "original"),
+        ("Checklist 3M", ["short"], "standard", "mix_questions"),
+        ("Long Answer 5M", ["long"], "standard", "mix_questions"),
+        ("Interactive 2M", ["very_short"], "interactive_2m", "original"),
+        ("Interactive 3M", ["short"], "interactive_2m", "mix_both"),
+        ("Interactive 2M+3M", ["very_short", "short"], "interactive_2m", "mix_questions"),
+        ("Match 2M", ["very_short"], "match_following", "original"),
+        ("Match 3M", ["short"], "match_following", "mix_questions"),
+    ]
+
+    for label, qtypes, mode, shuf in all_modes:
+        s = client.post(
+            "/api/learning/start",
+            headers=STUDENT_A,
+            json={
+                "chapter_ids": [ch1["id"]],
+                "question_types": qtypes,
+                "mode": mode,
+                "shuffle_mode": shuf,
+                "restart": True,
+            },
+        )
+        assert s.status_code == 200, (label, s.text)
+        curr = s.json()
+        total_q = curr["total_questions"]
+        missed_qid: str | None = None
+        failed_once = False
+
+        if mode == "match_following":
+            while curr["session_status"] != "completed":
+                pm = curr["pending_batch_match"]
+                assert pm is not None, label
+                kmap = {sa["answer_text"].strip(): sa["answer_key"] for sa in pm["shuffled_answers"]}
+                if not failed_once and len(pm["questions"]) >= 2:
+                    failed_once = True
+                    missed_qid = pm["questions"][0]["question_id"]
+                    wrong_q_other = pm["questions"][1]["question_id"]
+                    wrong_key = kmap[(ch_questions[wrong_q_other].answer_text or "").strip()]
+                    tap_bad = client.post(
+                        "/api/learning/match/attempt",
+                        headers=STUDENT_A,
+                        json={
+                            "session_id": curr["id"],
+                            "batch_number": pm["batch_number"],
+                            "question_id": missed_qid,
+                            "answer_key": wrong_key,
+                        },
+                    )
+                    assert tap_bad.status_code == 200, (label, tap_bad.text)
+                    curr = tap_bad.json()["session"]
+                    pm = curr["pending_batch_match"]
+                for qm in pm["questions"]:
+                    if qm.get("is_matched"):
+                        continue
+                    tap_ok = client.post(
+                        "/api/learning/match/attempt",
+                        headers=STUDENT_A,
+                        json={
+                            "session_id": curr["id"],
+                            "batch_number": pm["batch_number"],
+                            "question_id": qm["question_id"],
+                            "answer_key": kmap[(ch_questions[qm["question_id"]].answer_text or "").strip()],
+                        },
+                    )
+                    assert tap_ok.status_code == 200, (label, tap_ok.text)
+                    curr = tap_ok.json()["session"]
+        else:
+            while curr["session_status"] != "completed":
+                cq = curr["current_question"]
+                assert cq is not None, label
+                do_wrong = not failed_once
+                if do_wrong:
+                    failed_once = True
+                    missed_qid = cq["id"]
+                payload = {"session_id": curr["id"], "question_id": cq["id"]}
+                payload.update(build_answer_payload(cq, mode, do_wrong))
+                ans_res = client.post("/api/learning/answer", headers=STUDENT_A, json=payload)
+                assert ans_res.status_code == 200, (label, ans_res.text)
+                curr = ans_res.json()["session"]
+
+        assert missed_qid is not None, label
+        res_data = client.get(f"/api/learning/sessions/{s.json()['id']}/result", headers=STUDENT_A).json()
+        assert res_data["questions_requiring_retries"] == 1, (label, res_data)
+
+        # Practice Incorrect Questions Again launches ONLY missed_qid in same mode
+        ret = client.post("/api/learning/retry", headers=STUDENT_A, json={"session_id": s.json()["id"]})
+        assert ret.status_code == 200, (label, ret.text)
+        rj = ret.json()
+        assert rj["id"] != s.json()["id"], label
+        assert rj["session_status"] == "in_progress", label
+        assert rj["mode"] == mode, label
+        assert rj["total_questions"] == 1, label
+
+        if mode == "match_following":
+            pm_r = rj["pending_batch_match"]
+            assert pm_r["questions"][0]["question_id"] == missed_qid
+            assert len(pm_r["shuffled_answers"]) >= 2
+            km_r = {sa["answer_text"].strip(): sa["answer_key"] for sa in pm_r["shuffled_answers"]}
+            done_r = client.post(
+                "/api/learning/match/attempt",
+                headers=STUDENT_A,
+                json={
+                    "session_id": rj["id"],
+                    "batch_number": pm_r["batch_number"],
+                    "question_id": missed_qid,
+                    "answer_key": km_r[(ch_questions[missed_qid].answer_text or "").strip()],
+                },
+            ).json()["session"]
+            assert done_r["session_status"] == "completed"
+        else:
+            assert rj["current_question_id"] == missed_qid, label
+            cq_r = rj["current_question"]
+            if mode == "interactive_2m":
+                assert cq_r["reading_answer_text"]
+                assert cq_r["easy_answer_text"]
+                assert cq_r["interactive_2m"] is not None
+            p_r = {"session_id": rj["id"], "question_id": missed_qid}
+            p_r.update(build_answer_payload(cq_r, mode, False))
+            done_r = client.post("/api/learning/answer", headers=STUDENT_A, json=p_r).json()["session"]
+            assert done_r["session_status"] == "completed"
+
+        # Restart Same Practice restores full topic with original selection
+        restarted = client.post(
+            "/api/learning/start",
+            headers=STUDENT_A,
+            json={
+                "chapter_id": res_data["chapter_id"],
+                "chapter_ids": res_data["chapter_ids"],
+                "question_types": res_data["question_types"],
+                "mode": res_data["mode"],
+                "shuffle_mode": res_data["shuffle_mode"],
+                "restart": True,
+            },
+        )
+        assert restarted.status_code == 200, (label, restarted.text)
+        assert restarted.json()["id"] != s.json()["id"]
+        assert restarted.json()["total_questions"] == total_q
+        assert restarted.json()["mode"] == mode
+
+    # Legacy fallback check: mode='interactive' + empty question_types on a 3M question + empty required_retry_questions
+    with SessionLocal() as db:
+        short_q = db.query(Question).filter(Question.chapter_id == ch1["id"], Question.question_type == "short").first()
+        legacy = LearningSession(
+            user_id=STUDENT_A["X-Dev-User-Id"],
+            chapter_id=ch1["id"],
+            chapter_ids=[ch1["id"]],
+            question_types=[],
+            mode="interactive",
+            question_order=[short_q.id],
+            current_question_id=None,
+            current_batch=1,
+            retry_queue=[],
+            completed_questions=[short_q.id],
+            first_attempt_correct=[],
+            required_retry_questions=[],
+            batch_state={"flow": "batch_5", "shuffle_mode": "original"},
+            total_attempts=2,
+            version=2,
+            session_status="completed",
+        )
+        db.add(legacy)
+        db.flush()
+        db.add(
+            LearningAttempt(
+                user_id=STUDENT_A["X-Dev-User-Id"],
+                session_id=legacy.id,
+                question_id=short_q.id,
+                selected_answer="",
+                is_correct=False,
+                attempt_number=1,
+            )
+        )
+        db.commit()
+        legacy_id = legacy.id
+        short_qid = short_q.id
+
+    leg_retry = client.post("/api/learning/retry", headers=STUDENT_A, json={"session_id": legacy_id})
+    assert leg_retry.status_code == 200
+    lrj = leg_retry.json()
+    assert lrj["mode"] == "interactive_2m"
+    assert lrj["question_types"] == ["short"]
+    assert lrj["total_questions"] == 1
+    assert lrj["current_question_id"] == short_qid
+
+
+

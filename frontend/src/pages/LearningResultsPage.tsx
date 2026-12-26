@@ -4,7 +4,7 @@ import { Award, BookOpen, CheckCircle2, Loader2, RefreshCw, RotateCcw, Sparkles 
 import { CelebrationEffects } from '../components/CelebrationEffects';
 import { useAuth } from '../contexts/AuthContext';
 import { apiRequest } from '../services/api';
-import type { LearningResultSummary } from '../types';
+import type { LearningResultSummary, LearningSessionState } from '../types';
 
 export const LearningResultsPage: React.FC = () => {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -20,6 +20,7 @@ export const LearningResultsPage: React.FC = () => {
   useEffect(() => {
     if (!sessionId) return;
     setLoading(true);
+    setActionError(null);
     apiRequest<LearningResultSummary>(`/api/learning/sessions/${sessionId}/result`)
       .then(setData)
       .catch((err) => setActionError((err as Error).message || 'Unable to load learning results.'))
@@ -31,10 +32,16 @@ export const LearningResultsPage: React.FC = () => {
     setActionError(null);
     setRetrying(true);
     try {
-      const res = await apiRequest<{ id: string }>('/api/learning/retry', {
+      const res = await apiRequest<LearningSessionState>('/api/learning/retry', {
         method: 'POST',
         body: JSON.stringify({ session_id: sessionId }),
       });
+      if (!res?.id || res.id === sessionId || res.session_status === 'completed') {
+        setActionError(
+          'Unable to launch a new retry session for those incorrect questions. Please refresh and try again.'
+        );
+        return;
+      }
       navigate(`/learning/session/${res.id}`);
     } catch (err) {
       setActionError((err as Error).message || 'Unable to start incorrect questions retry.');
@@ -48,7 +55,7 @@ export const LearningResultsPage: React.FC = () => {
     setActionError(null);
     setRestarting(true);
     try {
-      const res = await apiRequest<{ id: string }>('/api/learning/start', {
+      const res = await apiRequest<LearningSessionState>('/api/learning/start', {
         method: 'POST',
         body: JSON.stringify({
           chapter_id: data.chapter_id ?? null,
@@ -62,6 +69,10 @@ export const LearningResultsPage: React.FC = () => {
           restart: true,
         }),
       });
+      if (!res?.id || res.id === sessionId || res.session_status === 'completed') {
+        setActionError('Unable to start a fresh practice session. Please refresh and try again.');
+        return;
+      }
       navigate(`/learning/session/${res.id}`);
     } catch (err) {
       setActionError((err as Error).message || 'Unable to restart this practice session.');

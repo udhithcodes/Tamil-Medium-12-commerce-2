@@ -67,6 +67,24 @@ export const LearningSessionPage: React.FC = () => {
   useEffect(() => {
     if (!sessionId) return;
     setLoading(true);
+    setSession(null);
+    setActiveBatchSummary(null);
+    setActiveRoundSummary(null);
+    setPendingNextSession(null);
+    setFeedback(null);
+    setSelectedOption('');
+    setDescriptiveInput('');
+    setPointChecks({});
+    setPointChecklistShown(false);
+    setPlacedChips({});
+    setSelectedChip(null);
+    setActiveBlankIdx(null);
+    setReadingChecks([false, false, false]);
+    setReadingDone(false);
+    setShowHint(false);
+    setRevealedAnswer(false);
+    setRevealedAnswerText(null);
+    setError(null);
     apiRequest<LearningSessionState>(`/api/learning/resume?session_id=${sessionId}`)
       .then((s) => {
         if (s.session_status === 'completed') {
