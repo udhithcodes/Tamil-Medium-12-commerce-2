@@ -44,6 +44,7 @@ export const LearningSessionPage: React.FC = () => {
   const [selectedOption, setSelectedOption] = useState<string>('');
   const [descriptiveInput, setDescriptiveInput] = useState<string>('');
   const [pointChecks, setPointChecks] = useState<Record<number, 'yes' | 'no'>>({});
+  const [pointChecklistShown, setPointChecklistShown] = useState<boolean>(false);
   const [placedChips, setPlacedChips] = useState<Record<number, Interactive2MChipOption | null>>({});
   const [selectedChip, setSelectedChip] = useState<Interactive2MChipOption | null>(null);
   const [activeBlankIdx, setActiveBlankIdx] = useState<number | null>(null);
@@ -84,6 +85,7 @@ export const LearningSessionPage: React.FC = () => {
               setSelectedOption(parsed.selectedOption || '');
               setDescriptiveInput(parsed.descriptiveInput || '');
               setPointChecks(parsed.pointChecks || {});
+              setPointChecklistShown(Boolean(parsed.pointChecklistShown));
               const validSpec = s.current_question?.interactive_2m;
               if (validSpec && parsed.placedChips && typeof parsed.placedChips === 'object') {
                 const optionMap = new Map(validSpec.options.map((opt) => [opt.id, opt.text]));
@@ -136,6 +138,7 @@ export const LearningSessionPage: React.FC = () => {
           selectedOption,
           descriptiveInput,
           pointChecks,
+          pointChecklistShown,
           placedChips,
           readingChecks,
           readingDone,
@@ -149,6 +152,7 @@ export const LearningSessionPage: React.FC = () => {
     selectedOption,
     descriptiveInput,
     pointChecks,
+    pointChecklistShown,
     placedChips,
     readingChecks,
     readingDone,
@@ -234,6 +238,7 @@ export const LearningSessionPage: React.FC = () => {
     setSelectedOption('');
     setDescriptiveInput('');
     setPointChecks({});
+    setPointChecklistShown(false);
     setPlacedChips({});
     setSelectedChip(null);
     setActiveBlankIdx(null);
@@ -1255,130 +1260,156 @@ export const LearningSessionPage: React.FC = () => {
           </div>
         )}
 
-        {/* 2-Mark & 3-Mark Point/Line-by-Line Yes/No Verification Checklist (No Writing Box) */}
-        {isPointChecklist && (
+        {/* 2-Mark & 3-Mark Answer-First -> Show Answer -> Point/Line-by-Line Yes/No Checklist */}
+        {!isReadingPhase && isPointChecklist && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-ivory border border-sand-border rounded-xl px-3.5 py-2.5">
-              <div>
-                <div className="text-xs sm:text-sm font-bold text-espresso">
-                  {answerPoints.length <= 2
-                    ? `Answer ${answerPoints.length === 1 ? 'Line (1 Line)' : 'Lines (2 Lines)'}`
-                    : `Answer Points (${answerPoints.length} Points)`}
-                </div>
-                <div className="text-[11px] text-slate-600">
-                  {answerPoints.length <= 2
-                    ? 'Check line-by-line as your friend answers — tick Yes if said correctly or No if missed.'
-                    : 'Check each point as your friend answers — tick Yes if said correctly or No if missed.'}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 text-xs font-bold tabular-nums">
-                <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
-                  {yesTickCount} Yes
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-red-100 text-red-800">
-                  {noTickCount} No
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              {answerPoints.map((pt, idx) => {
-                const status = pointChecks[idx];
-                return (
-                  <div
-                    key={idx}
-                    className={`rounded-xl border-2 p-3.5 sm:p-4 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${status === 'yes'
-                      ? 'border-emerald-400 bg-emerald-50/70'
-                      : status === 'no'
-                        ? 'border-red-400 bg-red-50/70'
-                        : 'border-slate-200 bg-slate-50/50'
-                      }`}
-                  >
-                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                      <span className="w-6 h-6 rounded-lg bg-espresso text-ivory text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                        {idx + 1}
-                      </span>
-                      <p className="text-sm sm:text-base font-medium text-slate-900 whitespace-pre-line break-words min-w-0">
-                        {pt}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                      <button
-                        type="button"
-                        disabled={Boolean(feedback)}
-                        onClick={() =>
-                          setPointChecks((prev) => ({ ...prev, [idx]: 'yes' }))
-                        }
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border-2 transition-all ${status === 'yes'
-                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
-                          : 'bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50'
-                          } disabled:opacity-75`}
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        Yes
-                      </button>
-                      <button
-                        type="button"
-                        disabled={Boolean(feedback)}
-                        onClick={() =>
-                          setPointChecks((prev) => ({ ...prev, [idx]: 'no' }))
-                        }
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border-2 transition-all ${status === 'no'
-                          ? 'bg-red-600 border-red-600 text-white shadow-sm'
-                          : 'bg-white border-red-300 text-red-700 hover:bg-red-50'
-                          } disabled:opacity-75`}
-                      >
-                        <X className="w-3.5 h-3.5" />
-                        No
-                      </button>
-                    </div>
+            {!pointChecklistShown && !feedback ? (
+              <div className="rounded-xl border border-sand-border bg-ivory p-4 sm:p-5 space-y-4">
+                <div className="space-y-1">
+                  <div className="text-xs sm:text-sm font-bold text-espresso">
+                    Answer the Question First
                   </div>
-                );
-              })}
-            </div>
+                  <p className="text-xs sm:text-sm text-espresso-secondary">
+                    Answer this {currentQ.question_type === 'very_short' ? '2-mark' : '3-mark'} question first, then click{' '}
+                    <span className="font-semibold text-espresso">Show Answer</span> to check{' '}
+                    {answerPoints.length <= 2 ? 'line-by-line' : 'point-by-point'} and mark Yes or No.
+                  </p>
+                </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              {!feedback && (
                 <button
                   type="button"
-                  disabled={submitting || remainingPointsToTick > 0}
-                  onClick={() => void submitAnswer()}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold btn-primary disabled:opacity-50"
+                  onClick={() => setPointChecklistShown(true)}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold btn-primary"
                 >
-                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {remainingPointsToTick > 0
-                    ? answerPoints.length === 1
-                      ? 'Tick Yes or No to Save'
-                      : `Tick Yes or No for All ${answerPoints.length <= 2 ? 'Lines' : 'Points'} (${remainingPointsToTick} Left)`
-                    : `Save Check (${yesTickCount} Yes, ${noTickCount} No)`}
-                </button>
-              )}
-
-              <button
-                type="button"
-                disabled={loadingReveal}
-                onClick={() => void toggleRevealSourceAnswer()}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-sand-selected hover:bg-champagne text-espresso text-sm font-semibold border border-champagne transition-colors disabled:opacity-60"
-              >
-                {loadingReveal ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : revealedAnswer ? (
-                  <EyeOff className="w-4 h-4" />
-                ) : (
                   <Eye className="w-4 h-4" />
-                )}
-                {revealedAnswer ? 'Hide Source Answer' : 'Reveal Source Answer'}
-              </button>
-            </div>
-
-            {revealedAnswer && revealedAnswerText && (
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5">
-                <div className="text-xs font-bold text-espresso mb-2">
-                  Source Study Material Answer:
-                </div>
-                <RichAnswerText text={revealedAnswerText} className="text-sm" />
+                  Show Answer
+                </button>
               </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-ivory border border-sand-border rounded-xl px-3.5 py-2.5">
+                  <div>
+                    <div className="text-xs sm:text-sm font-bold text-espresso">
+                      {answerPoints.length <= 2
+                        ? `Answer ${answerPoints.length === 1 ? 'Line (1 Line)' : 'Lines (2 Lines)'}`
+                        : `Answer Points (${answerPoints.length} Points)`}
+                    </div>
+                    <div className="text-[11px] text-slate-600">
+                      {answerPoints.length <= 2
+                        ? 'Check line-by-line as answered — tick Yes if said correctly or No if missed.'
+                        : 'Check each point as answered — tick Yes if said correctly or No if missed.'}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs font-bold tabular-nums">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+                      {yesTickCount} Yes
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-red-100 text-red-800">
+                      {noTickCount} No
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {answerPoints.map((pt, idx) => {
+                    const status = pointChecks[idx];
+                    return (
+                      <div
+                        key={idx}
+                        className={`rounded-xl border-2 p-3.5 sm:p-4 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${status === 'yes'
+                          ? 'border-emerald-400 bg-emerald-50/70'
+                          : status === 'no'
+                            ? 'border-red-400 bg-red-50/70'
+                            : 'border-slate-200 bg-slate-50/50'
+                          }`}
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                          <span className="w-6 h-6 rounded-lg bg-espresso text-ivory text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                            {idx + 1}
+                          </span>
+                          <p className="text-sm sm:text-base font-medium text-slate-900 whitespace-pre-line break-words min-w-0">
+                            {pt}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                          <button
+                            type="button"
+                            disabled={Boolean(feedback)}
+                            onClick={() =>
+                              setPointChecks((prev) => ({ ...prev, [idx]: 'yes' }))
+                            }
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border-2 transition-all ${status === 'yes'
+                              ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+                              : 'bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                              } disabled:opacity-75`}
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            Yes
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(feedback)}
+                            onClick={() =>
+                              setPointChecks((prev) => ({ ...prev, [idx]: 'no' }))
+                            }
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border-2 transition-all ${status === 'no'
+                              ? 'bg-red-600 border-red-600 text-white shadow-sm'
+                              : 'bg-white border-red-300 text-red-700 hover:bg-red-50'
+                              } disabled:opacity-75`}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            No
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  {!feedback && (
+                    <button
+                      type="button"
+                      disabled={submitting || remainingPointsToTick > 0}
+                      onClick={() => void submitAnswer()}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold btn-primary disabled:opacity-50"
+                    >
+                      {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                      {remainingPointsToTick > 0
+                        ? answerPoints.length === 1
+                          ? 'Tick Yes or No to Save'
+                          : `Tick Yes or No for All ${answerPoints.length <= 2 ? 'Lines' : 'Points'} (${remainingPointsToTick} Left)`
+                        : `Save Check (${yesTickCount} Yes, ${noTickCount} No)`}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={loadingReveal}
+                    onClick={() => void toggleRevealSourceAnswer()}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-sand-selected hover:bg-champagne text-espresso text-sm font-semibold border border-champagne transition-colors disabled:opacity-60"
+                  >
+                    {loadingReveal ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : revealedAnswer ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                    {revealedAnswer ? 'Hide Full Source Formatting' : 'View Full Source Formatting'}
+                  </button>
+                </div>
+
+                {revealedAnswer && revealedAnswerText && (
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5">
+                    <div className="text-xs font-bold text-espresso mb-2">
+                      Source Study Material Answer:
+                    </div>
+                    <RichAnswerText text={revealedAnswerText} className="text-sm" />
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
